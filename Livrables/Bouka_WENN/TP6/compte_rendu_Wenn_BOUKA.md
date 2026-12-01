@@ -252,7 +252,7 @@ Voir `docs/adr/005-image-docker.md`. Le modèle n'entre pas dans l'image : il ar
 ## 8. Le rendu Git
 
 - Branche : `tp6-wenn-bouka` (partie de `origin/main`, ne contient que `tp/tp6/Wenn_BOUKA`).
-- Lien de la pull request : PR_A_VENIR
+- Lien de la pull request : https://github.com/yahyaLago/projet-deploiement-/pull/10
 - Le tag `tp6` existe sur GitHub : non. Il sera posé collectivement après relecture et fusion des pull requests.
 - `git status` avant le commit : `.env`, `models/` ou `data/*.csv` apparaissaient-ils ? Non. Ils sont ignorés par `.gitignore`, et le script de push refuse de commiter s'il en trouve, ou s'il trouve la clé API dans un fichier. L'image ne va pas dans Git : elle se reconstruit à partir du Dockerfile.
 
