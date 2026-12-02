@@ -22,7 +22,9 @@ def charger(path) -> pd.DataFrame:
 
 
 with st.sidebar:
-    # Compose pose MAINTAI_API_URL=http://api:8000 ; en local, on garde localhost.
+    # Valeur affichée dans la barre latérale.
+    # Sous Compose, MAINTAI_API_URL vaut http://api:8000 (nom du service).
+    # Sans cette variable, sur le PC, on retombe sur http://localhost:8000.
     url = st.text_input("URL de l'API", os.getenv("MAINTAI_API_URL", "http://localhost:8000"))
     cle = st.text_input("Clé API", type="password")
 

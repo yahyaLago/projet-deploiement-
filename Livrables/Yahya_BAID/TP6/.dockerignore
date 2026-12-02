@@ -1,4 +1,7 @@
-# Ce qui n'entre jamais dans l'image : lourd, local ou secret
+# Fichiers présents sur le PC mais exclus du contexte envoyé à docker build.
+# Un dossier se termine par /. Ce qui est listé ici ne peut pas entrer dans l'image.
+
+# Environnement local et caches : lourds, et déjà reconstruits dans l'image.
 .venv/
 __pycache__/
 .pytest_cache/
@@ -7,10 +10,18 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+
+# On ne teste pas dans l'image qui sert l'API.
 tests/
+
+# Données et modèle : ils changent sans nouveau code, donc volume au lancement.
 data/
 models/
+
+# Secret. Une clé copiée dans une couche resterait dans docker history.
 .env
+
+# Suivi d'entraînement (TP5) : inutile pour servir une prédiction.
 mlflow.db
 mlruns/
 .dvc/

@@ -1,26 +1,30 @@
-# MaintAI en deux conteneurs : l'API et l'interface Streamlit.
-# Lancer : docker compose up --build      Arrêter : docker compose down
+# Deux conteneurs, une commande : docker compose up -d --build
+# Arrêt : docker compose down (enlève les conteneurs et le réseau, pas l'image).
+# Compose les met sur un même réseau. Chacun est joignable par le nom du service.
 
 services:
   api:
-    build: .
-    image: maintai:0.4.0
-    env_file: .env                     # MAINTAI_API_KEY, comme au TP2
+    build: .                              # construit l'image depuis le Dockerfile
+    image: maintai:0.4.0                  # nom de cette image
+    env_file: .env                        # lit MAINTAI_API_KEY sans l'écrire ici
     ports:
-      - "8000:8000"                    # PC:conteneur
+      - "8000:8000"                       # port du PC : port dans le conteneur
     volumes:
-      - ./models:/app/models:ro        # le modèle vient du PC, pas de l'image
+      - ./models:/app/models:ro           # le modèle du PC, en lecture seule
 
   ui:
-    image: maintai:0.4.0
+    image: maintai:0.4.0                  # la même image, une autre commande
+    # python -m est obligatoire : sinon Python ne trouve pas le paquet maintai.
     command:
       ["python", "-m", "streamlit", "run", "ui/app.py",
        "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
     environment:
-      MAINTAI_API_URL: http://api:8000  # nom du service sur le réseau Compose
+      # "api" est le nom du service ci-dessus, pas une adresse du PC.
+      # Dans ce conteneur, localhost désignerait l'interface elle-même.
+      MAINTAI_API_URL: http://api:8000
     ports:
-      - "8501:8501"
+      - "8501:8501"                       # l'interface, vue dans le navigateur
     volumes:
-      - ./data:/app/data:ro
+      - ./data:/app/data:ro               # les relevés, pour l'onglet Données
     depends_on:
-      - api
+      - api                               # démarre l'API avant l'interface
