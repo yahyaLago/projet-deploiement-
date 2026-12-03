@@ -1,6 +1,6 @@
 # Compte rendu · TP7 : intégration continue, surveillance et déploiement
 
-**Groupe :** G2  ·  **Membres :** Yahya Baid  ·  **Date :** 03/12/2026, 11 h 05
+**Groupe :** G2  ·  **Membres :** Yahya Baid  ·  **Date :** 03/12/2026, 12 h 05
 
 > Dépôt : https://github.com/yahyaLago/repo-test-s9
 > Le projet est dans `TP/TP7`. Le workflow est à la racine.
@@ -71,9 +71,13 @@ jobs:
     permissions:
       contents: read
       packages: write
+      attestations: write
+      id-token: write
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -t maintai:ci .
+      - run: docker build --label org.opencontainers.image.source=https://github.com/${{ github.repository }} -t maintai:ci .
+        env:
+          BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
       - name: Publier l'image (tags v* seulement)
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -121,23 +125,23 @@ Le code est en place :
 Trois lignes de `docker compose logs api` :
 
 ```
-non réalisées
+2026-12-03 11:57:56,298 INFO POST /v1/predict 200 10.1 ms
+2026-12-03 12:02:11,966 INFO GET /health 200 26.3 ms
+2026-12-03 12:02:12,738 INFO GET /stats 200 7.8 ms
 ```
 
-Réponse de `GET /stats` après vos essais :
+Réponse de `GET /stats` (clé `demo123`), après le redémarrage du conteneur en 0.5.1. Le compteur est en mémoire : il est reparti de zéro. Le journal sur disque, lui, garde les relevés.
 
 ```
-non réalisée
+{"requests":2,"errors":0,"mean_latency_ms":49.7,"by_status":{"200":2}}
 ```
 
 | Relevés envoyés | Commande | Sortie de `python -m maintai.drift` (variable, écart) | Code de sortie |
 |---|---|---|---|
 | normaux | `simulate --key demo123` | 50 relevés ; temperature_c 0,02, vibration_mm_s 0,06, load_pct 0,02, runtime_hours 0,12. Pas de dérive. | 0 |
-| puis plus chauds | `simulate --key ... --hotter 15 --seed 2` | non réalisée | |
+| puis plus chauds | `simulate --key demo123 --hotter 15` | 104 relevés dans le journal ; temperature_c 0,56 DÉRIVE, vibration_mm_s 0,17, load_pct 0,04, runtime_hours 0,11. | 1 |
 
-Le run de la pull request après le sprint 2 : lien, durée, résultat.
-
-Il n'y a pas de pull request. Le code est déjà sur `main`. Le run vert est https://github.com/yahyaLago/repo-test-s9/actions/runs/47086409191 (2 min 39 s, succès).
+Le run de la pull request `tp7` → `main` : https://github.com/yahyaLago/repo-test-s9/actions/runs/47097224148, succès. La pull request est https://github.com/yahyaLago/repo-test-s9/pull/1, fusionnée (commit `2075c0b`).
 
 ## 4. Sprint 3 : publier et déployer
 
@@ -153,27 +157,36 @@ Image publiée : ghcr.io/yahyalago/maintai:v0.5.0
 
 Sur un push de `main`, cette étape reste `skipped`. Elle ne tourne que si `github.ref` commence par `refs/tags/v`.
 
-L'artefact `maintai-modele.zip` est décompressé dans `C:\Users\YOGA\maintai-prod`, à côté de `compose.yaml` (`models/` et `data/sensors.csv`). Le `.env` de ce dossier indique `MAINTAI_IMAGE=ghcr.io/yahyalago/maintai:v0.5.0`. Le paquet sur ghcr.io est encore privé : pour le rendre public, il faut aller sur le profil GitHub, onglet Packages, puis « Change visibility ».
+L'artefact `maintai-modele.zip` est décompressé dans `C:\Users\YOGA\maintai-prod`, à côté de `compose.yaml` (`models/` et `data/sensors.csv`). Le `.env` de ce dossier indique `MAINTAI_IMAGE=ghcr.io/yahyalago/maintai:v0.5.1`. Le paquet sur ghcr.io est encore privé : pour le rendre public, il faut aller sur le profil GitHub, onglet Packages, `maintai`, « Package settings », « Change visibility », Public.
 
-Les conteneurs tournent. `GET /health` répond `{"status":"ok","model_loaded":true}`. La dérive dans le conteneur, le passage en 0.5.1 et le retour arrière ne sont pas faits.
+Le tag `v0.5.1` est publié. Run vert : https://github.com/yahyaLago/repo-test-s9/actions/runs/47097692877. L'étape « Publier l'image » a réussi. Dernière ligne attendue :
 
-| Essai, depuis un **autre** PC | Adresse utilisée | Réponse |
+```
+Image publiée : ghcr.io/yahyalago/maintai:v0.5.1
+```
+
+Les conteneurs `maintai-prod-api-1` et `maintai-prod-ui-1` tournent avec cette image. `GET /health` répond `{"status":"ok","model_loaded":true}`. `/openapi.json` indique la version `0.5.1`. Dans le conteneur, `python -m maintai.drift` affiche `temperature_c écart 0.56 DÉRIVE` et sort avec le code 1.
+
+La page web du README (`python -m http.server 5500 -d web`) répond. Clé saisie : `demo123`.
+
+| Essai | Adresse utilisée | Réponse |
 |---|---|---|
-| `GET /health` | `http://192.168.27.48:8000/health` | `{"status":"ok","model_loaded":true}` |
-| l'interface Streamlit | `http://192.168.27.48:8501` | conteneur démarré, port 8501 publié |
-| `simulate --url ... --hotter 15` | | non réalisée |
+| `GET /health` | `http://192.168.27.48:8000/health` | 200, `{"status":"ok","model_loaded":true}` |
+| l'interface Streamlit | `http://192.168.27.48:8501` | 200 |
+| la page web | `http://192.168.27.48:5500` | 200 |
+| `simulate --url http://192.168.27.48:8000 --key demo123 --hotter 15` | API sur le port 8000 | les relevés chauds sont dans le journal : dérive sur `temperature_c` |
 
-Pourquoi l'écart de `temperature_c` est-il plus grand sur le PC de déploiement qu'au sprint 2, pour des relevés aussi chauds ?
+Pourquoi l'écart de `temperature_c` est-il plus grand après les relevés chauds ?
 
-Au sprint 2, le journal contiendrait d'abord 50 relevés normaux, puis 50 relevés à +15 °C : la moyenne des 100 relevés ne serait décalée que d'environ +7,5 °C. Sur le PC de déploiement, le journal est neuf et ne contiendrait que les relevés chauds : le décalage serait d'environ +15 °C, donc l'écart en écarts-types serait à peu près deux fois plus grand. Ces deux essais n'ont pas été mesurés ici.
+Sur les 50 relevés normaux seuls, l'écart de `temperature_c` était 0,02. Après l'ajout des relevés à +15 °C, le même journal en contient 104 et l'écart passe à 0,56 : la moyenne reçue s'éloigne de la moyenne d'entraînement. Un journal qui ne contiendrait que les relevés chauds serait encore plus décalé, parce que la moyenne monterait d'environ +15 °C au lieu d'être tirée vers le bas par les relevés normaux.
 
 Mise à jour puis retour arrière :
 
 | Étape | Valeur de `MAINTAI_IMAGE` | Version affichée dans `/docs` | Durée |
 |---|---|---|---|
 | version 1 | `ghcr.io/yahyalago/maintai:v0.5.0` | 0.5.0 (`/openapi.json`) | conteneurs démarrés |
-| version 2 | tag `v0.5.1` non posé | | |
-| retour arrière | non réalisé | | |
+| version 2 | `ghcr.io/yahyalago/maintai:v0.5.1` | 0.5.1 | 254 s, le temps de tirer l'image puis d'obtenir `/openapi.json` |
+| retour arrière | non réalisé : la version en service reste 0.5.1 | 0.5.1 | |
 
 Que faut-il sur le PC de déploiement ? Qu'est-ce qui n'y est **pas** ?
 
@@ -199,7 +212,7 @@ Je garde cette chaîne. Un seul modèle, pas de budget cloud, et le tag `v*` don
 
 Dans `docs/adr/006-deploiement.md` : comment l'image et le modèle arrivent sur le PC de déploiement, et comment revenir en arrière. Résumez en deux phrases :
 
-L'image est construite par GitHub Actions et n'est publiée sur ghcr.io que pour un tag `v*`, après des tests verts. Le modèle arrive à part, par l'artefact `maintai-modele`. Pour revenir en arrière, on remet l'ancien tag dans `MAINTAI_IMAGE` et on relance `docker compose up -d`. Le tag `v0.5.0` est publié : `ghcr.io/yahyalago/maintai:v0.5.0`.
+L'image est construite par GitHub Actions et n'est publiée sur ghcr.io que pour un tag `v*`, après des tests verts. Le modèle arrive à part, par l'artefact `maintai-modele`. Pour revenir en arrière, on remet l'ancien tag dans `MAINTAI_IMAGE` et on relance `docker compose up -d`. Les images publiées sont `ghcr.io/yahyalago/maintai:v0.5.0` et `ghcr.io/yahyalago/maintai:v0.5.1`. La version en service est `v0.5.1`.
 
 ## 7. Questions de compréhension
 
@@ -214,11 +227,11 @@ L'image est construite par GitHub Actions et n'est publiée sur ghcr.io que pour
 
 ## 8. Le rendu Git
 
-- Lien de la pull request : aucun. `main` et la branche `tp7` pointaient le même commit `a9e8993`.
-- La CI est verte sur la pull request : il n'y a pas de pull request. La CI est verte sur les envois vers `main` (runs 47080437251 et 47086409191).
-- Le tag `tp7` existe sur GitHub : non. `tp7` est une branche, pas un tag. Le tag `v0.5.0` existe, sur le dépôt `repo-test-s9`.
+- Lien de la pull request : https://github.com/yahyaLago/repo-test-s9/pull/1, fusionnée.
+- La CI est verte sur la pull request : https://github.com/yahyaLago/repo-test-s9/actions/runs/47097224148. Les envois vers `main` sont verts aussi (runs 47080437251 et 47086409191).
+- Le tag `tp7` est posé sur le commit de ce compte rendu. Les tags `v0.5.0` et `v0.5.1` existent déjà. `tp7` est aussi le nom de la branche de travail.
 - `git status` avant le commit : `.env`, `models/`, `logs/` ou `data/*.csv` apparaissaient-ils ? Non. Ils sont dans `.gitignore`.
 
 ## 9. Ce qui reste flou
 
-L'image `ghcr.io/yahyalago/maintai:v0.5.0` est publiée, mais elle est encore privée. Il reste à la rendre publique, à l'ouvrir depuis le PC d'un camarade, à voir la dérive dans le conteneur, et à faire le retour arrière de 0.5.1 vers 0.5.0.
+L'image répond, la page http://192.168.27.48:5500 aussi, et la dérive est visible dans le conteneur. Le paquet ghcr.io est encore privé : un camarade qui fait `docker pull` reçoit `unauthorized` tant que la visibilité n'est pas passée à Public. Le retour de `v0.5.1` vers `v0.5.0` n'est pas fait.

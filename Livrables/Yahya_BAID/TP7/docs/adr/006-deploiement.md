@@ -11,7 +11,7 @@ Jusqu'au TP6, l'image Docker n'existait que sur le PC qui l'avait construite. Ri
 3. **Image construite par GitHub Actions et publiée sur ghcr.io uniquement pour un tag `v*`, modèle livré par l'artefact `maintai-modele` du même run** : seule une version testée est publiée. Le PC de déploiement n'a besoin que de Docker, de `compose.yaml`, d'un `.env` et du modèle. Inconvénient : il faut GitHub, Internet, et rendre le paquet visible.
 
 ## Décision
-Option 3. `docker compose up -d` tire l'image indiquée par `MAINTAI_IMAGE` dans le `.env` (par exemple `ghcr.io/<compte>/maintai:v0.5.0`). Le dossier `models/` et `data/sensors.csv` viennent de l'artefact `maintai-modele`, dézippé à côté de `compose.yaml`. Pour revenir en arrière, on remet le tag précédent dans `MAINTAI_IMAGE` et on relance `docker compose up -d` : l'ancienne image est déjà en cache, l'API répond à nouveau en quelques secondes.
+Option 3. `docker compose up -d` tire l'image indiquée par `MAINTAI_IMAGE` dans le `.env`. Les images publiées sont `ghcr.io/yahyalago/maintai:v0.5.0` et `ghcr.io/yahyalago/maintai:v0.5.1`. Le dossier de déploiement est `C:\Users\YOGA\maintai-prod` : `models/` et `data/sensors.csv` viennent de l'artefact `maintai-modele`, dézippé à côté de `compose.yaml`. La version en service est `v0.5.1`. Le premier tirage de cette image a pris 254 s. Pour revenir en arrière, on remet `ghcr.io/yahyalago/maintai:v0.5.0` dans `MAINTAI_IMAGE` et on relance `docker compose up -d`. Le paquet est encore privé.
 
 ## Conséquences
 - Ce que ça facilite : le même déploiement sur n'importe quel PC qui a Docker ; une image = un tag Git ; la mise à jour et le retour arrière tiennent en une ligne du `.env`.
