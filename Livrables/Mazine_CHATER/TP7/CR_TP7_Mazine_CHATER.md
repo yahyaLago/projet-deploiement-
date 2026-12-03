@@ -16,12 +16,15 @@ du dépôt, dans `.github/workflows/ci.yml` : GitHub ne lit un workflow que là.
 Dernière ligne de `python -m pytest` après la mise en place :
 
 ```
-50 passed
+50 passed, 4 warnings in 96.11s
 ```
 
 Le code de départ est repris de mon TP6, puis complété par les trois modules
 du TP7 (`monitoring.py`, `drift.py`, `simulate.py`) et par les deux fichiers
-de CI et de déploiement.
+de CI et de déploiement. L'image a ensuite été construite et lancée pour de
+vrai (`docker build -t maintai:0.5.0 .`, puis `docker run` avec `models/`,
+`data/` et `logs/` montés) : `/health` répond `{"status":"ok","model_loaded":true}`
+et une machine chaude reçoit `failure_probability: 0.9475`, `alert: true`.
 
 ## 2. Sprint 1 : le fichier `ci.yml`
 
@@ -74,7 +77,7 @@ steps:
 | Question | Réponse |
 |---|---|
 | lien du run (onglet Actions) | à compléter après le premier push |
-| durée | à mesurer |
+| durée | à mesurer sur GitHub ; en local, `pytest` prend 96 s et le premier `docker build` environ 1 min (téléchargement des roues) |
 | étape en échec | aucune : `50 passed` et `ruff` propre en local |
 | étapes et job « skipped » | sans tag, l'étape « Publier l'image » est ignorée |
 | tests en échec | aucun |
@@ -89,32 +92,62 @@ livrer une version dont on sait qu'elle casse quelque chose.
 
 ## 3. Sprint 2 : surveiller
 
-Trois lignes de `docker compose logs api` (format attendu, à remplacer par
-vos propres lignes) :
+Mesures faites en local, sur l'image `maintai:0.5.0` construite plus haut
+(`docker run` avec `models/`, `data/` et `logs/` montés), puis
+`python -m maintai.simulate` et `python -m maintai.drift` depuis l'hôte.
+
+Trois lignes de `docker logs maintai-test` :
 
 ```
-2026-12-03 10:14:02,118 INFO GET /health 200 0.8 ms
-2026-12-03 10:14:09,404 INFO POST /v1/predict 200 2.3 ms
-2026-12-03 10:14:15,771 INFO GET /stats 200 0.4 ms
+2026-12-03 11:23:51,252 INFO GET /health 200 1.9 ms
+2026-12-03 11:24:42,502 INFO POST /v1/predict 200 51.9 ms
+2026-12-03 11:24:47,882 INFO GET /stats 200 1.6 ms
 ```
 
-Réponse de `GET /stats` après les essais (forme attendue) :
+Réponse de `GET /stats` après 85 requêtes :
 
 ```json
-{"requests": 53, "errors": 0, "mean_latency_ms": 2.1, "by_status": {"200": 52, "401": 1}}
+{"requests": 85, "errors": 0, "mean_latency_ms": 50.6, "by_status": {"200": 83, "401": 1, "404": 1}}
 ```
+
+La moyenne est dominée par les 80 `POST /v1/predict` (≈ 52 ms chacun) : c'est
+exactement le défaut d'une moyenne, qui cache les requêtes lentes ou rapides.
+`errors` reste à 0 : aucune réponse 5xx.
 
 | Relevés envoyés | Commande | Sortie de `python -m maintai.drift` (variable, écart) | Code de sortie |
 |---|---|---|---|
-| normaux | `simulate --key ...` | `temperature_c` écart ≈ 0,05 → ok | 0 |
-| puis plus chauds | `simulate --key ... --hotter 15 --seed 2` | `temperature_c` écart 1,50 → DÉRIVE | 1 |
+| 40 normaux | `simulate --key demo123 --n 40` | `temperature_c` écart 0,05 → ok | 0 |
+| + 40 à +15 °C | `simulate --key demo123 --n 40 --hotter 15 --seed 2` | `temperature_c` écart 0,78 → DÉRIVE | 1 |
 
-L'écart de 1,50 est attendu : 15 °C divisés par l'écart-type de la température
-à l'entraînement (10 °C) donnent 1,5 écart-type. Le seuil étant 0,5, la variable
-passe au rouge, et elle seule.
+Sorties complètes :
 
-Le run de la pull request après le sprint 2 : à compléter (lien, durée,
-résultat) après le push.
+```
+41 relevés reçus, comparés à 5000 relevés d'entraînement
+  temperature_c    écart  0.05   ok
+  vibration_mm_s   écart  0.02   ok
+  load_pct         écart  0.00   ok
+  runtime_hours    écart  0.03   ok
+Pas de dérive.
+```
+
+```
+81 relevés reçus, comparés à 5000 relevés d'entraînement
+  temperature_c    écart  0.78   DÉRIVE
+  vibration_mm_s   écart  0.03   ok
+  load_pct         écart  0.06   ok
+  runtime_hours    écart  0.06   ok
+Dérive sur : temperature_c. Vérifiez les capteurs, puis réentraînez si besoin.
+```
+
+**Pourquoi 0,78 et pas 1,50 ?** Parce que le journal s'accumule. Les 40 relevés
+normaux sont restés dans `logs/predictions.jsonl` : la moyenne des 81 relevés
+reçus se situe à mi-chemin, vers +7,5 °C, soit 0,75 écart-type. Si le journal
+ne contenait que les relevés chauds, l'écart serait de 15 ÷ 10 = 1,50. **Même
+relevé, écart deux fois plus grand selon ce que le journal contient déjà.**
+C'est la limite de la méthode : elle mesure une moyenne, pas un événement.
+
+Les autres variables restent sous 0,1 : la dérive est bien isolée sur la
+température, et elle seule.
 
 ## 4. Sprint 3 : publier et déployer
 
@@ -146,8 +179,8 @@ déploiement :
 
 **Pourquoi l'écart est-il plus grand ici qu'au sprint 2, pour des relevés aussi
 chauds ?** Parce que le journal s'accumule. Au sprint 2, il contenait déjà les
-50 relevés normaux : la moyenne des relevés reçus se situe à mi-chemin, vers
-+7,5 °C, soit environ 0,75 écart-type. Sur le PC de déploiement, le journal ne
+40 relevés normaux : la moyenne des relevés reçus se situe à mi-chemin, vers
++7,5 °C, soit 0,78 écart-type mesuré. Sur le PC de déploiement, le journal ne
 contient que les relevés chauds : la moyenne est à +15 °C, soit 1,50 écart-type.
 Le même relevé chaud paraît donc deux fois plus décalé quand il est seul dans
 le journal.
