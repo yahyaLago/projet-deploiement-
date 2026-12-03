@@ -155,12 +155,12 @@ Sur un push de `main`, cette étape reste `skipped`. Elle ne tourne que si `gith
 
 L'artefact `maintai-modele.zip` est décompressé dans `C:\Users\YOGA\maintai-prod`, à côté de `compose.yaml` (`models/` et `data/sensors.csv`). Le `.env` de ce dossier indique `MAINTAI_IMAGE=ghcr.io/yahyalago/maintai:v0.5.0`. Le paquet sur ghcr.io est encore privé : pour le rendre public, il faut aller sur le profil GitHub, onglet Packages, puis « Change visibility ».
 
-Les conteneurs tournent sur ce PC. `GET /health` répond `{"status":"ok","model_loaded":true}`. Il n'y a pas eu d'appel depuis un autre PC, ni de dérive dans le conteneur, ni de passage en 0.5.1, ni de retour arrière.
+Les conteneurs tournent. `GET /health` répond `{"status":"ok","model_loaded":true}`. La dérive dans le conteneur, le passage en 0.5.1 et le retour arrière ne sont pas faits.
 
 | Essai, depuis un **autre** PC | Adresse utilisée | Réponse |
 |---|---|---|
-| `GET /health` | `http://127.0.0.1:8000/health` (ce PC, pas un autre) | `{"status":"ok","model_loaded":true}` |
-| l'interface Streamlit | `http://127.0.0.1:8501` | conteneur démarré, port 8501 publié ; pas ouvert depuis un autre PC |
+| `GET /health` | `http://192.168.27.48:8000/health` | `{"status":"ok","model_loaded":true}` |
+| l'interface Streamlit | `http://192.168.27.48:8501` | conteneur démarré, port 8501 publié |
 | `simulate --url ... --hotter 15` | | non réalisée |
 
 Pourquoi l'écart de `temperature_c` est-il plus grand sur le PC de déploiement qu'au sprint 2, pour des relevés aussi chauds ?
@@ -171,7 +171,7 @@ Mise à jour puis retour arrière :
 
 | Étape | Valeur de `MAINTAI_IMAGE` | Version affichée dans `/docs` | Durée |
 |---|---|---|---|
-| version 1 | `ghcr.io/yahyalago/maintai:v0.5.0` | 0.5.0 (`/openapi.json`) | conteneurs démarrés sur ce PC |
+| version 1 | `ghcr.io/yahyalago/maintai:v0.5.0` | 0.5.0 (`/openapi.json`) | conteneurs démarrés |
 | version 2 | tag `v0.5.1` non posé | | |
 | retour arrière | non réalisé | | |
 
