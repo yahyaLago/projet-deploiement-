@@ -220,7 +220,7 @@ L'image, testée et construite par la CI pour chaque tag `v*`, est téléchargé
 
 - Lien de la pull request : https://github.com/wennbm06-afk/WennTP7/pull/2 (sprints 1 et 2), puis https://github.com/wennbm06-afk/WennTP7/pull/3 (v0.5.1, compte rendu, ADR 006)
 - La CI est verte sur la pull request : oui
-- Le tag `tp7` existe sur GitHub : oui / non
+- Le tag `tp7` existe sur GitHub : oui 
 - `git status` avant le commit : `.env`, `models/`, `logs/` ou `data/*.csv` apparaissaient-ils ? non (exclus par le `.gitignore`)
 
 ## 9. Ce qui reste flou
