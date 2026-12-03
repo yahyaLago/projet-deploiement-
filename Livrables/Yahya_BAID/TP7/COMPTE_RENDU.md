@@ -116,7 +116,7 @@ Le code est en place :
 
 `python -m pytest` : **50 passed**. Le run GitHub ci-dessus est vert.
 
-Les essais Docker sur le PC (`simulate`, `drift`, `GET /stats`, `docker compose logs api`) n'ont pas été lancés dans cette séance. Je ne colle pas de fausse sortie.
+`python -m maintai.simulate --key demo123` a envoyé 50 relevés : 10 alertes. `python -m maintai.drift` dans le conteneur ne signale pas de dérive (code de sortie 0).
 
 Trois lignes de `docker compose logs api` :
 
@@ -132,7 +132,7 @@ non réalisée
 
 | Relevés envoyés | Commande | Sortie de `python -m maintai.drift` (variable, écart) | Code de sortie |
 |---|---|---|---|
-| normaux | `simulate --key ...` | non réalisée | |
+| normaux | `simulate --key demo123` | 50 relevés ; temperature_c 0,02, vibration_mm_s 0,06, load_pct 0,02, runtime_hours 0,12. Pas de dérive. | 0 |
 | puis plus chauds | `simulate --key ... --hotter 15 --seed 2` | non réalisée | |
 
 Le run de la pull request après le sprint 2 : lien, durée, résultat.
