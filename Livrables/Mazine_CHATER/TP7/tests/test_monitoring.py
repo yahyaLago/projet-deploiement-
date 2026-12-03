@@ -2,9 +2,12 @@
 import json
 import logging
 
+import pandas as pd
+
 from maintai.dataset import make_dataset
 from maintai.drift import drift_report, mean_shift
 from maintai.drift import main as drift_main
+from maintai.monitoring import RequestStats
 
 READING = {"temperature_c": 72.5, "vibration_mm_s": 6.1, "load_pct": 85.0, "runtime_hours": 15000}
 KEY = {"X-API-Key": "test-key"}
@@ -50,6 +53,29 @@ def test_hotter_machines_drift_on_temperature_only():
     report = drift_report(reference, current)
     assert report["temperature_c"]["drift"]
     assert not any(r["drift"] for f, r in report.items() if f != "temperature_c")
+
+
+def test_stats_keep_the_slowest_request():
+    stats = RequestStats()
+    for ms in (2, 3, 40, 2.5):
+        stats.record(200, ms)
+    summary = stats.summary()
+    assert summary["mean_latency_ms"] == 11.9   # 47,5 / 4 : la moyenne lisse le pic
+    assert summary["max_latency_ms"] == 40.0    # 2 ; 3 ; 40 ; 2,5 -> maximum 40
+
+
+def test_drift_last_option_compares_the_recent_window(settings_env, capsys):
+    log = settings_env / "logs" / "predictions.jsonl"
+    log.parent.mkdir(exist_ok=True)
+    normaux = make_dataset(200, seed=1)
+    chauds = make_dataset(40, seed=2)
+    chauds["temperature_c"] += 15
+    pd.concat([normaux, chauds]).to_json(log, orient="records", lines=True)
+
+    assert drift_main() == 0                    # 40 chauds noyés dans 240 relevés
+    assert drift_main(["--last", "40"]) == 1    # la fenêtre récente, elle, dérive
+    assert "DÉRIVE" in capsys.readouterr().out
+    log.unlink()
 
 
 def test_drift_command_exit_code(settings_env, capsys):

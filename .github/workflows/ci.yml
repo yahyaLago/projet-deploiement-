@@ -32,7 +32,7 @@ jobs:
           pip install -e .
 
       - name: Vérifier le style
-        run: ruff check maintai tests ui
+        run: ruff check maintai tests ui exos
 
       - name: Générer les données puis entraîner le modèle
         run: |
@@ -58,6 +58,32 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t maintai:ci .
+
+      # Exercice 5 : le build peut réussir avec une commande de démarrage
+      # fausse. On lance donc l'image et on l'interroge pour de vrai.
+      - uses: actions/download-artifact@v8     # le modèle produit par le job test
+        with:
+          name: maintai-modele
+          path: Livrables/Mazine_CHATER/TP7
+
+      - name: "Fumer l'image : elle démarre et répond"
+        run: |
+          docker run -d --name fumee -p 8000:8000 \
+            -e MAINTAI_API_KEY=ci \
+            -v "$PWD/models:/app/models:ro" \
+            -v "$PWD/data:/app/data:ro" \
+            maintai:ci
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:8000/health | grep -q '"model_loaded":true'
+          curl -sf -X POST http://localhost:8000/v1/predict \
+            -H "Content-Type: application/json" -H "X-API-Key: ci" \
+            -d '{"temperature_c":72,"vibration_mm_s":6,"load_pct":85,"runtime_hours":15000}' \
+            | grep -q failure_probability
+          docker rm -f fumee
+
       - name: Publier l'image (tags v* seulement)
         if: startsWith(github.ref, 'refs/tags/v')
         run: |

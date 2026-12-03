@@ -70,10 +70,11 @@ router = APIRouter(prefix="/v1", dependencies=[Depends(require_api_key)])
 
 @app.get("/health", response_model=HealthOut)
 def health(request: Request) -> HealthOut:
-    """Route publique : dit si le service est prêt à prédire."""
+    """Route publique : dit si le service est prêt à prédire, et quelle version tourne."""
     return HealthOut(
         status="ok",
         model_loaded=getattr(request.app.state, "predictor", None) is not None,
+        version=__version__,
     )
 
 

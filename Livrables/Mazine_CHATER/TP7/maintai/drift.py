@@ -6,6 +6,7 @@ la limite, on signale une dérive.
 
     python -m maintai.drift                (lit data/sensors.csv et logs/predictions.jsonl)
     python -m maintai.drift --limit 0.3
+    python -m maintai.drift --last 100     (ne regarde que les 100 derniers relevés)
 
 Code de sortie : 0 si tout va bien, 1 si une variable dérive. Utilisable dans
 un script ou dans la CI.
@@ -56,6 +57,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--limit", type=float, default=LIMITE, help="écart toléré, en écarts-types"
     )
+    parser.add_argument(
+        "--last",
+        type=int,
+        default=None,
+        help="ne comparer que les N derniers relevés (fenêtre récente)",
+    )
     return parser.parse_args(argv)
 
 
@@ -64,6 +71,10 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     reference = load_data(settings.data_path)
     current = load_predictions(settings.predictions_log)
+    if args.last:
+        # Une dérive d'hier ne dit rien du capteur d'aujourd'hui : on peut
+        # choisir de ne regarder que la fin du journal.
+        current = current.tail(args.last)
 
     if len(current) < MIN_RELEVES:
         print(
@@ -72,7 +83,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     report = drift_report(reference, current, args.limit)
-    print(f"{len(current)} relevés reçus, comparés à {len(reference)} relevés d'entraînement")
+    fenetre = f"les {len(current)} derniers" if args.last else f"{len(current)}"
+    print(f"{fenetre} relevés reçus, comparés à {len(reference)} relevés d'entraînement")
     for feature, resultat in report.items():
         etat = "DÉRIVE" if resultat["drift"] else "ok"
         print(f"  {feature:<16} écart {resultat['shift']:>5.2f}   {etat}")

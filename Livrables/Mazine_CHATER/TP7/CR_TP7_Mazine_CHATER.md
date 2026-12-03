@@ -10,254 +10,297 @@
 
 ## 1. Mise en place
 
-Le projet est dans `Livrables/Mazine_CHATER/TP7`. Le workflow est à la racine
+Le projet est dans `Livrables/Mazine_CHATER/TP7`. Le workflow est à la **racine**
 du dépôt, dans `.github/workflows/ci.yml` : GitHub ne lit un workflow que là.
 
-Dernière ligne de `python -m pytest` après la mise en place :
-
-```
-50 passed, 4 warnings in 96.11s
+```powershell
+python -m pytest
 ```
 
-Le code de départ est repris de mon TP6, puis complété par les trois modules
-du TP7 (`monitoring.py`, `drift.py`, `simulate.py`) et par les deux fichiers
-de CI et de déploiement. L'image a ensuite été construite et lancée pour de
-vrai (`docker build -t maintai:0.5.0 .`, puis `docker run` avec `models/`,
-`data/` et `logs/` montés) : `/health` répond `{"status":"ok","model_loaded":true}`
-et une machine chaude reçoit `failure_probability: 0.9475`, `alert: true`.
+```text
+52 passed, 4 warnings in 96.11s
+```
 
-## 2. Sprint 1 : le fichier `ci.yml`
+Le code de départ est mon TP6, complété par les trois modules du TP7
+(`monitoring.py`, `drift.py`, `simulate.py`) et par la CI et le déploiement.
+L'image a été construite et lancée pour de vrai : 1,13 Go, `/health` répond
+`{"status":"ok","model_loaded":true,"version":"0.5.0"}`.
+
+Les sorties complètes des huit exercices sont dans `EXERCICES.md` ; ici, je
+garde ce qui explique les choix.
+
+## 2. Sprint 1 — l'intégration continue
 
 Le workflow a deux jobs.
 
-**Job `test`** — sur une machine Ubuntu neuve :
-
-```yaml
-- uses: actions/checkout@v5
-- uses: actions/setup-python@v6
-  with:
-    python-version: "3.11"
-    cache: pip
-    cache-dependency-path: Livrables/Mazine_CHATER/TP7/requirements.txt
-- run: |
-    pip install -r requirements.txt
-    pip install -e .
-- run: ruff check maintai tests ui
-- run: |
-    python -m maintai.dataset
-    python -m maintai.train
-- run: pytest
-- uses: actions/upload-artifact@v6
-  with:
-    name: maintai-modele
-    path: |
-      Livrables/Mazine_CHATER/TP7/models/
-      Livrables/Mazine_CHATER/TP7/data/sensors.csv
-```
-
-**Job `image`** — seulement si `test` est vert :
-
-```yaml
-needs: test
-permissions:
-  contents: read
-  packages: write
-steps:
-  - uses: actions/checkout@v5
-  - run: docker build -t maintai:ci .
-  - name: Publier l'image (tags v* seulement)
-    if: startsWith(github.ref, 'refs/tags/v')
-    run: |
-      IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/maintai:${GITHUB_REF_NAME}
-      echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      docker tag maintai:ci "$IMAGE"
-      docker push "$IMAGE"
-```
-
-| Question | Réponse |
-|---|---|
-| lien du run (onglet Actions) | à compléter après le premier push |
-| durée | à mesurer sur GitHub ; en local, `pytest` prend 96 s et le premier `docker build` environ 1 min (téléchargement des roues) |
-| étape en échec | aucune : `50 passed` et `ruff` propre en local |
-| étapes et job « skipped » | sans tag, l'étape « Publier l'image » est ignorée |
-| tests en échec | aucun |
-
-**Piège.** Un `ci.yml` resté dans `TP/TP7/.github/workflows/` ne serait pas lu :
-l'onglet Actions resterait vide, sans message d'erreur. GitHub ne cherche les
-workflows qu'à la racine du dépôt.
-
-**Pourquoi ne pas fusionner une pull request rouge ?** Parce que le run rouge
-signifie qu'une commande qui marchait ne marche plus. Fusionner revient à
-livrer une version dont on sait qu'elle casse quelque chose.
-
-## 3. Sprint 2 : surveiller
-
-Mesures faites en local, sur l'image `maintai:0.5.0` construite plus haut
-(`docker run` avec `models/`, `data/` et `logs/` montés), puis
-`python -m maintai.simulate` et `python -m maintai.drift` depuis l'hôte.
-
-Trois lignes de `docker logs maintai-test` :
-
-```
-2026-12-03 11:23:51,252 INFO GET /health 200 1.9 ms
-2026-12-03 11:24:42,502 INFO POST /v1/predict 200 51.9 ms
-2026-12-03 11:24:47,882 INFO GET /stats 200 1.6 ms
-```
-
-Réponse de `GET /stats` après 85 requêtes :
-
-```json
-{"requests": 85, "errors": 0, "mean_latency_ms": 50.6, "by_status": {"200": 83, "401": 1, "404": 1}}
-```
-
-La moyenne est dominée par les 80 `POST /v1/predict` (≈ 52 ms chacun) : c'est
-exactement le défaut d'une moyenne, qui cache les requêtes lentes ou rapides.
-`errors` reste à 0 : aucune réponse 5xx.
-
-| Relevés envoyés | Commande | Sortie de `python -m maintai.drift` (variable, écart) | Code de sortie |
-|---|---|---|---|
-| 40 normaux | `simulate --key demo123 --n 40` | `temperature_c` écart 0,05 → ok | 0 |
-| + 40 à +15 °C | `simulate --key demo123 --n 40 --hotter 15 --seed 2` | `temperature_c` écart 0,78 → DÉRIVE | 1 |
-
-Sorties complètes :
-
-```
-41 relevés reçus, comparés à 5000 relevés d'entraînement
-  temperature_c    écart  0.05   ok
-  vibration_mm_s   écart  0.02   ok
-  load_pct         écart  0.00   ok
-  runtime_hours    écart  0.03   ok
-Pas de dérive.
-```
-
-```
-81 relevés reçus, comparés à 5000 relevés d'entraînement
-  temperature_c    écart  0.78   DÉRIVE
-  vibration_mm_s   écart  0.03   ok
-  load_pct         écart  0.06   ok
-  runtime_hours    écart  0.06   ok
-Dérive sur : temperature_c. Vérifiez les capteurs, puis réentraînez si besoin.
-```
-
-**Pourquoi 0,78 et pas 1,50 ?** Parce que le journal s'accumule. Les 40 relevés
-normaux sont restés dans `logs/predictions.jsonl` : la moyenne des 81 relevés
-reçus se situe à mi-chemin, vers +7,5 °C, soit 0,75 écart-type. Si le journal
-ne contenait que les relevés chauds, l'écart serait de 15 ÷ 10 = 1,50. **Même
-relevé, écart deux fois plus grand selon ce que le journal contient déjà.**
-C'est la limite de la méthode : elle mesure une moyenne, pas un événement.
-
-Les autres variables restent sous 0,1 : la dérive est bien isolée sur la
-température, et elle seule.
-
-## 4. Sprint 3 : publier et déployer
-
-Nom complet de l'image publiée (dernière ligne de l'étape « Publier l'image »).
-Déduit du workflow et du propriétaire du dépôt, à confirmer au premier tag :
-
-```
-ghcr.io/yahyalago/maintai:v0.5.0
-```
-
-Sur le PC de déploiement, sortie de `docker compose ps` :
-
-```
-à compléter sur le PC du camarade
-```
-
-| Essai, depuis un **autre** PC | Adresse utilisée | Réponse |
+| Job | Ce qu'il fait | Ce qu'il attrape |
 |---|---|---|
-| `GET /health` | `http://<IP>:8000/health` | à compléter |
-| l'interface Streamlit | `http://<IP>:8501` | à compléter |
-| `simulate --url ... --hotter 15` | `http://<IP>:8000` | à compléter |
+| `test` | installe les bibliothèques puis le package, `ruff`, données, entraînement, `pytest`, garde le modèle en artefact | une dépendance oubliée, une régression, un entraînement cassé |
+| `image` | `needs: test`, construit l'image, la lance et l'interroge | un Dockerfile cassé, une image qui ne démarre pas |
 
-Sortie de `docker compose exec api python -m maintai.drift` sur le PC de
-déploiement :
+**Pourquoi le fichier est-il à la racine ?** GitHub ne cherche les workflows que
+dans `.github/workflows/` à la racine du dépôt. Un `ci.yml` posé dans le dossier
+du projet ne serait jamais lu, sans aucun message d'erreur : l'onglet Actions
+resterait vide. Le dossier du projet est donc déclaré une fois :
 
+```yaml
+defaults:
+  run:
+    working-directory: Livrables/Mazine_CHATER/TP7
 ```
-à compléter
+
+**Pourquoi l'image n'est-elle publiée que sur un tag ?** Un push sur `main`
+produit une image de travail, jetable. Un tag `v0.5.0` est une décision :
+« cette version-là est celle qu'on déploie ». Publier à chaque push remplirait
+le registre d'images jamais utilisées et rendrait le retour arrière ambigu. La
+condition `startsWith(github.ref, 'refs/tags/v')` garde le build pour tous, la
+publication pour les versions.
+
+**D'où vient le mot de passe de ghcr.io ?** De `secrets.GITHUB_TOKEN`, un jeton
+créé par GitHub pour le run et détruit à sa fin. Il n'est écrit ni dans le
+dépôt, ni dans les logs. Le job déclare seulement `permissions: packages: write`.
+
+**Exercice 1 — les quatre variantes cassées.** Le résultat qui compte :
+
+| Variante | Erreur | Ce que montre Actions | Test rouge |
+|---|---|---|---|
+| A | `working-directory: TP/tp7` | la 1re étape `run` échoue, dossier introuvable | `test_workflow_works_in_the_project_folder` |
+| B | `image` sans `needs: test` | l'image se construit **en même temps** que les tests | `test_image_is_built_only_after_green_tests` |
+| C | `refs/heads/v` au lieu de `refs/tags/v` | tout est vert, la publication est toujours ignorée | `test_image_is_published_only_for_version_tags_without_a_written_password` |
+| D | une tabulation dans le YAML | « Invalid workflow file » : rien ne démarre | 5 tests sur 6 |
+
+Deux laissent la pull request d'apparence normale : **B** et **C**. La plus
+dangereuse le jour d'un tag est **B** : C ne publie rien (le déploiement échoue
+tout de suite, on le voit), alors que B publie une image **même si les tests
+sont rouges**. Une image cassée part en production, et il ne reste que le
+retour arrière.
+
+**Exercice 5 — un test de fumée.** J'ai remplacé `maintai.api.main:app` par
+`maintai.main:app` dans le `Dockerfile` : `pytest` donne **52 passed**, le
+build réussit (code 0), et le conteneur sort en **code 3** avec
+`Error loading ASGI app. Could not import module "maintai.main"`.
+
+Pourquoi `pytest` ne voit rien : il importe `maintai.api.main` dans son propre
+processus, il n'exécute jamais le `CMD`. Le `docker build` ne fait que copier
+des fichiers. D'où l'étape ajoutée au job `image` : elle télécharge l'artefact
+du modèle, lance l'image, attend `/health`, exige `model_loaded: true` et envoie
+une prédiction. Une trentaine de secondes par run, et c'est la seule
+vérification qui porte sur ce qu'on livre vraiment.
+
+## 3. Sprint 2 — surveiller
+
+Trois niveaux, du plus grossier au plus fin :
+
+| Niveau | Question | Outil |
+|---|---|---|
+| service | répond-il, et quelle version ? | `GET /health` |
+| requêtes | se passent-elles bien ? | journal + `GET /stats` |
+| modèle | les entrées ressemblent-elles à l'entraînement ? | `logs/predictions.jsonl` + `drift` |
+
+`/health` ne dit **pas** que les prédictions sont bonnes : un modèle peut
+répondre `ok` et se tromper sur tout. Seul le troisième niveau peut le voir.
+
+**Le middleware** mesure chaque requête avec `time.perf_counter()`, l'enregistre
+dans `RequestStats` et écrit une ligne sur la sortie standard, que
+`docker logs` récupère :
+
+```text
+2026-12-03 11:24:42,502 INFO POST /v1/predict 200 51.9 ms
 ```
 
-**Pourquoi l'écart est-il plus grand ici qu'au sprint 2, pour des relevés aussi
-chauds ?** Parce que le journal s'accumule. Au sprint 2, il contenait déjà les
-40 relevés normaux : la moyenne des relevés reçus se situe à mi-chemin, vers
-+7,5 °C, soit 0,78 écart-type mesuré. Sur le PC de déploiement, le journal ne
-contient que les relevés chauds : la moyenne est à +15 °C, soit 1,50 écart-type.
-Le même relevé chaud paraît donc deux fois plus décalé quand il est seul dans
-le journal.
+**La dérive** compare la moyenne des relevés reçus à celle de l'entraînement,
+en écarts-types :
 
-Mise à jour puis retour arrière :
+```text
+écart = |moyenne(reçue) - moyenne(entraînement)| / écart-type(entraînement)
+```
 
-| étape | Valeur de `MAINTAI_IMAGE` | Version affichée dans `/docs` | Durée |
+Pourquoi diviser ? Pour comparer des variables qui n'ont pas la même unité :
+15 °C et 5 % de charge ne sont pas comparables en valeur brute. Le seuil est
+0,5. En dessous de 30 relevés, le programme refuse de conclure : une moyenne
+sur cinq points ne veut rien dire.
+
+Mesures réelles sur l'image :
+
+| Relevés envoyés | Écart `temperature_c` | Code de sortie |
+|---|---|---|
+| 40 normaux | 0,05 | 0 |
+| + 40 à +15 °C | 0,78 | 1 |
+
+L'écart de 0,78 et non 1,50 : le journal contenait encore les 40 relevés
+normaux, la moyenne se situe à mi-chemin (+7,5 °C, soit 0,75 écart-type).
+
+**Exercice 2 — combien de relevés chauds ?** Avec 50 normaux puis k chauds :
+
+```text
+e(k) = 15k / (10 × (50 + k)) = 1,5k / (50 + k) > 0,5  →  k > 25
+```
+
+Le plus petit k est **26** ; k = 25 tombe pile sur 0,500. Mesure : 0,49 avec
+k = 25 (code 0), 0,52 avec k = 26 (code 1). Avec 500 relevés normaux, il faut
+**251** chauds : dix fois plus. L'alarme ne dépend donc pas du nombre de
+relevés chauds mais de leur **part** dans le journal.
+
+**Exercice 3 — une fenêtre récente.** Même journal (200 normaux + 40 chauds) :
+
+| Fenêtre | Écart | Verdict |
+|---|---|---|
+| tout (240) | 0,21 | ok |
+| `--last 100` | 0,59 | DÉRIVE |
+| `--last 50` | 1,19 | DÉRIVE |
+| `--last 30` | 1,53 | DÉRIVE |
+
+J'ai donc ajouté `--last N` à `drift.py`, avec son test. Une machine qui envoie
+un relevé par minute : je prendrais **N = 60** (la dernière heure). Petite
+fenêtre pour répondre à « et maintenant ? », grande fenêtre pour une usure
+lente ; 30 est le plancher en dessous duquel aucune des deux n'est fiable.
+
+**Exercice 6 — la requête la plus lente.** `max_latency_ms` ajouté à
+`/stats` :
+
+```text
+{"requests":101,"errors":0,"mean_latency_ms":49.5,"max_latency_ms":63.8,"by_status":{"200":101}}
+```
+
+Le maximum vaut 1,3 × la moyenne, pas dix : les 100 requêtes sont identiques.
+Le maximum montre « parfois c'est lent », la moyenne le cache. On préfère
+souvent un p95 parce que le maximum est un unique événement (démarrage à froid,
+ramasse-miettes) ; pour le calculer il faut garder **toutes** les durées, pas
+seulement une somme et un maximum.
+
+## 4. Sprint 3 — publier et déployer
+
+Un tag `v*` publie `ghcr.io/<compte>/maintai:<tag>`. La machine de déploiement
+ne reçoit que `deploy/compose.yaml`, un `.env` et l'artefact `maintai-modele`
+du run : ni Python, ni code source.
+
+**Le retour arrière tient en une ligne** : `MAINTAI_IMAGE` passe de `v0.5.1` à
+`v0.5.0`, puis `docker compose up -d`. L'image existe déjà, rien n'est
+recompilé.
+
+**Exercice 4 — quelle version tourne ?** J'ai ajouté `version` à `/health`.
+Le test existant `test_health` a échoué, comme prévu :
+
+```text
+AssertionError: assert {'status': 'ok', 'model_loaded': True, 'version': '0.5.0'}
+                     == {'status': 'ok', 'model_loaded': True}
+```
+
+Il comparait la réponse entière à un dictionnaire littéral : un champ de plus
+le cassait. J'ai changé **le test**, pas le champ : un test qui interdit
+d'ajouter un champ transforme chaque évolution en régression. Renommer
+`status`, en revanche, aurait été une rupture : c'est la route que lit une
+supervision (`healthcheck`, `readinessProbe`, un uptime monitor), et elle est
+documentée dans `/docs`. Ajouter un champ est additif, renommer est un
+changement de contrat.
+
+Mesure : promotion en `0.5.2`, `/health` répond `"version":"0.5.2"` ; retour
+en `0.5.0`, il répond `"version":"0.5.0"`.
+
+**Exercice 7 — préproduction puis production.** Faute de trois PC, la
+production est un conteneur sur le port 8000, la préproduction un conteneur
+`0.5.2` sur 8001, et le troisième « PC » est la machine hôte qui interroge les
+deux par HTTP. Quatre critères mesurables :
+
+| Critère | Attendu | Obtenu |
+|---|---|---|
+| `/health` préprod | ok, modèle chargé, version 0.5.2 | conforme |
+| même relevé sur les deux | même probabilité | 0,9475 et 0,9475 |
+| dérive en préprod | détectée | 1,52 DÉRIVE |
+| `/stats` préprod | 0 erreur 5xx | 43 requêtes, 0 erreur |
+
+Décision : promotion. La production est interrompue quelques secondes (le
+conteneur est recréé sur le même port) ; zéro interruption demanderait deux
+répliques derrière un reverse proxy. Si le passage devenait automatique, ce
+serait du **déploiement continu** ; aujourd'hui c'est de la **livraison
+continue** : la CI publie, un humain change la ligne du `.env`.
+
+## 5. Exercice 8 — l'enquête sur l'incident
+
+300 relevés, un toutes les 5 minutes, sur 24 h. Plainte : « beaucoup d'alertes
+cette nuit ».
+
+| Variable | Jour | Nuit | Rapport |
 |---|---|---|---|
-| version 1 | `.../maintai:v0.5.0` | 0.5.0 | à mesurer |
-| version 2 | `.../maintai:v0.5.1` | 0.5.1 | à mesurer |
-| retour arrière | `.../maintai:v0.5.0` | 0.5.0 | à mesurer |
+| `temperature_c` | 60,47 | 59,90 | 0,99 |
+| `vibration_mm_s` | 2,97 | 6,20 | **2,09** |
+| `load_pct` | 58,88 | 62,33 | 1,06 |
+| `failure_probability` | 0,13 | 0,42 | 3,31 |
 
-**Que faut-il sur le PC de déploiement ?** Docker, le dossier `deploy/` (le
-`compose.yaml` et un `.env`), et l'artefact `maintai-modele` dézippé à côté
-(`models/`, `data/`). **Ce qui n'y est pas :** Python, le code source, les
-dépendances, le fichier `.env` du dépôt.
+Part d'alertes : 14 % le jour, **51 %** la nuit. Une seule variable a bougé :
+la vibration, doublée, en rampe entre 20 h et 21 h puis en plateau. La
+température est stable et la corrélation vibration/température vaut 0,03 : il
+n'y a **aucune signature thermique**. Une usure de roulement ajouterait de la
+friction, donc de la chaleur ; ici, seule la mesure de vibration change.
 
-## 5. Comparaison : MLflow + Docker + GitHub Actions, Kubeflow, Azure ML
+Conclusion : le **capteur de vibration** est le premier suspect (fixation,
+câble, calibration). S'il est vérifié et jugé bon, on inspecte le roulement à
+l'arrêt suivant, car une vibration qui double reste un signal d'usure possible.
+À noter aussi : `runtime_hours` saute de ±19 000 entre deux relevés, avec 152
+baisses — ce compteur n'en est pas un, ce qui invite à se méfier du jeu de
+données lui-même.
 
-| Critère | Notre chaîne (MLflow, DVC, Docker, Actions) | Kubeflow | Azure ML |
+La note de cinq lignes pour la maintenance est dans `EXERCICES.md`.
+
+## 6. Comparaison : MLflow + Docker + Actions, Kubeflow, Azure ML
+
+| Critère | Notre chaîne | Kubeflow | Azure ML |
 |---|---|---|---|
-| Où ça tourne | PC du développeur, runners GitHub, un PC de déploiement | un cluster Kubernetes (local ou cloud) | le cloud Azure, sur du compute managé |
-| Ce qu'il faut installer ou payer | Docker Desktop, un compte GitHub ; pas de serveur | Kubernetes, kubectl, stockage, beaucoup d'administration | un abonnement Azure, un workspace, des quotas de calcul |
-| Suivi des expériences | MLflow en local (`mlflow.db`, `mlruns/`) | Kubeflow Pipelines et ses métadonnées | expériences et registre de modèles dans Azure ML Studio |
-| Pipeline d'entraînement planifié | non : la CI part sur un push, pas à l'heure | oui, pipelines et exécutions planifiées | oui, pipelines planifiés |
-| Mise en service du modèle | image ghcr.io + `compose up` | KServe / InferenceService sur le cluster | endpoints managés (temps réel ou batch) |
-| Surveillance | `/stats`, journal, `drift` maison | à assembler (KServe, Prometheus, Grafana) | surveillance intégrée : dérive des données et du modèle |
-| Quand ça vaut la complexité | une équipe, un modèle, un faible trafic | plusieurs modèles et équipes, besoin de GPU partagé | production avec autoscaling, conformité, audit |
+| Où ça tourne | PC du développeur, runners GitHub, un PC de déploiement | un cluster Kubernetes | le cloud Azure, compute managé |
+| À installer ou payer | Docker Desktop, un compte GitHub | Kubernetes, kubectl, stockage, beaucoup d'administration | un abonnement, un workspace, des quotas |
+| Suivi des expériences | MLflow en local (`mlflow.db`, `mlruns/`) | Kubeflow Pipelines | expériences et registre Azure ML |
+| Pipeline planifié | non : la CI part sur un push | oui | oui |
+| Mise en service | image ghcr.io + `compose up` | KServe | endpoints managés |
+| Surveillance | `/stats`, journal, `drift` maison | à assembler (KServe, Prometheus, Grafana) | intégrée : dérive des données et du modèle |
+| Quand ça vaut la complexité | une équipe, un modèle, un faible trafic | plusieurs modèles et équipes, GPU partagé | production avec autoscaling, conformité, audit |
 
-**Pour MaintAI aujourd'hui :** notre chaîne suffit. Un seul modèle, un trafic
-faible, une machine : Kubernetes ou Azure ML apporteraient surtout des choses
-à administrer. Je changerais d'avis si le modèle devait servir plusieurs
-équipes, si le trafic imposait de répliquer l'API, ou si des exigences de
-conformité demandaient un journal d'audit et des sauvegardes gérées.
+Pour MaintAI aujourd'hui, notre chaîne suffit : un modèle, un trafic faible,
+une machine. Je changerais d'avis si le modèle servait plusieurs équipes, si le
+trafic imposait de répliquer l'API, ou si la conformité demandait un journal
+d'audit et des sauvegardes gérées.
 
-## 6. Décision : l'ADR 006
+## 7. Décision : l'ADR 006
 
-L'ADR est dans `docs/adr/006-deploiement.md`. En deux phrases : l'image est
-publiée sur ghcr.io par un tag `v*`, et la machine de déploiement ne reçoit que
-le `compose.yaml`, un `.env` et l'artefact du modèle ; le retour arrière
-consiste à remettre le tag précédent dans `MAINTAI_IMAGE`, puis à relancer
+Dans `docs/adr/006-deploiement.md`. En deux phrases : un tag `v*` publie
+l'image sur ghcr.io, et la machine de déploiement ne reçoit que le
+`compose.yaml`, un `.env` et l'artefact du modèle ; le retour arrière consiste à
+remettre le tag précédent dans `MAINTAI_IMAGE`, puis à relancer
 `docker compose up -d`.
 
-## 7. Questions de compréhension
+## 8. Questions de compréhension
 
-1. **Que vérifie l'intégration continue, et que ne vérifie-t-elle pas ?**
-   Elle vérifie que le code s'installe, respecte le style, s'entraîne, passe
-   les tests et construit une image, sur une machine neuve. Elle ne vérifie ni
-   la qualité du modèle, ni le réseau du client, ni qu'un conteneur démarré
-   répond vraiment.
+1. **Que vérifie la CI, et que ne vérifie-t-elle pas ?** Elle vérifie
+   l'installation, le style, l'entraînement, les tests, le build et (avec
+   l'étape de fumée) que l'image démarre et répond. Elle ne vérifie ni la
+   qualité du modèle, ni le réseau du client, ni le comportement sur plusieurs
+   machines.
+2. **Pourquoi publier seulement sur un tag ?** Parce qu'un tag est une décision
+   de version ; publier à chaque push rendrait le retour arrière ambigu.
+3. **D'où vient le mot de passe de ghcr.io ?** De `secrets.GITHUB_TOKEN`,
+   créé pour le run et détruit à sa fin.
+4. **`/health` répond `ok` mais les prédictions sont fausses : quel niveau le
+   voit ?** Le troisième, la dérive, qui compare les entrées reçues à celles de
+   l'entraînement.
+5. **Pourquoi une fenêtre `--last` ?** Parce qu'un journal qui grossit dilue
+   les relevés chauds : 40 chauds dans 240 donnent 0,21, seuls ils donnent
+   1,53. La dérive est une propriété du rapport, pas du relevé.
+6. **Pourquoi un test de fumée si les tests passent ?** Parce que `pytest`
+   importe le module dans son processus et ne lit jamais le `CMD` : 52 tests
+   verts, build vert, conteneur mort. Le fumée teste l'image, pas le code.
 
-2. **Pourquoi l'image n'est-elle publiée que pour un tag `v*` ?**
-   Parce qu'un tag est une décision de version. Publier à chaque push
-   remplirait le registre d'images intermédiaires et rendrait le retour
-   arrière ambigu.
+## 9. Le rendu Git
 
-3. **D'où vient le mot de passe de ghcr.io ?**
-   De `secrets.GITHUB_TOKEN`, un jeton créé par GitHub pour le run et expiré à
-   sa fin. Il n'est écrit ni dans le dépôt ni dans les logs.
+- Dossier : `Livrables/Mazine_CHATER/TP7`
+- Workflow : `.github/workflows/ci.yml` (racine du dépôt)
+- `EXERCICES.md` : les 8 exercices, prédictions, sorties, écarts
+- `exos/` : variantes de CI, `incident.jsonl`, scripts d'analyse
+- Avant commit : ni `.env`, ni `models/`, ni `logs/`, ni `data/*.csv` — tous
+  ignorés par le `.gitignore` du dossier.
 
-4. **`/health` répond `ok` mais les prédictions sont fausses : quel niveau de
-   surveillance le voit ?** Le troisième : la comparaison des relevés reçus aux
-   données d'entraînement (`drift`). `/health` ne teste que le processus et le
-   chargement du modèle, `/stats` que le comportement des requêtes.
+## 10. Ce qui reste flou
 
-## 8. Le rendu Git
-
-- Lien de la pull request : à compléter
-- La CI est verte sur la pull request : à vérifier après le push
-- Le tag `tp7` existe sur GitHub : à créer en fin de séance
-- `git status` avant le commit : ni `.env`, ni `models/`, ni `logs/`, ni
-  `data/*.csv` (tous ignorés par le `.gitignore` du dossier)
-
-## 9. Ce qui reste flou
-
-- Le lien entre la dérive et la décision de réentraîner : à quel point faut-il
-  laisser dériver avant de réentraîner ?
+- Le lien entre la dérive et la décision de réentraîner : à partir de quel
+  écart, et pendant combien de temps, faut-il réentraîner ?
 - Le coût réel d'un runner GitHub pour un projet qui grossirait.
-- La différence pratique entre un endpoint managé Azure ML et notre
-  `compose up`, en termes de temps de bascule.
+- Le temps de bascule réel d'un endpoint managé Azure ML, comparé à notre
+  `docker compose up -d`.

@@ -27,15 +27,18 @@ Rien n'y est installé : elle rejoue exactement les commandes du projet. Si une
 | style | `ruff check maintai tests ui` | import inutile, variable morte, ligne trop longue |
 | données et modèle | `python -m maintai.dataset`, `python -m maintai.train` | un entraînement cassé |
 | tests | `pytest` | une régression fonctionnelle |
-| image | `docker build` | un Dockerfile cassé |
+| image | `docker build` puis test de fumée | un Dockerfile cassé, une image qui ne démarre pas |
 
 ### Ce que la CI ne voit pas
 
 - Elle ne teste pas la machine du client : réseau, pare-feu, adresse IP.
 - Elle ne vérifie pas que le modèle est *bon*, seulement qu'il s'entraîne.
-- Elle ne voit pas une image qui se construit mais qui démarre mal : le
-  `docker build` réussit même si la commande `CMD` est fausse. C'est l'objet
-  de l'exercice 5, qui ajoute un test de fumée.
+- Le `docker build` seul ne voit pas une image qui se construit mais qui
+  démarre mal : la commande `CMD` est une chaîne que personne n'exécute. D'où
+  l'étape de fumée (exercice 5) : elle lance l'image, attend `/health`, exige
+  `model_loaded: true` et envoie une prédiction. Coût : une trentaine de
+  secondes. Sans elle, un `CMD` faux donne 52 tests verts, un build vert et un
+  conteneur qui sort en code 3.
 - Elle ne remplace pas la préproduction : deux machines qui communiquent mal
   resteront invisibles.
 
@@ -67,6 +70,11 @@ dans ghcr.io.
 `/health` dit seulement que le processus est vivant et que le modèle est
 chargé. Il ne dit rien de la qualité des prédictions : un modèle peut répondre
 « ok » et se tromper sur tout.
+
+Il porte aussi `version`, la version du code embarqué dans l'image. C'est le
+seul moyen de répondre à « quelle version tourne ? » quand deux PC sont en
+service, ou après un retour arrière : `0.5.0` et `0.5.2` répondent tous les
+deux `status: ok`.
 
 ### Le middleware
 
@@ -105,12 +113,27 @@ plutôt que d'afficher un chiffre trompeur.
 La fonction renvoie un code de sortie (0 ou 1) pour être utilisable dans un
 script ou une alerte, pas seulement lisible à l'œil.
 
-### Pourquoi ces deux chiffres
+### Pourquoi la moyenne et le maximum
 
 `/stats` donne la durée **moyenne** ; elle ne montre pas les pics. Une moyenne
-de 12 ms peut cacher une requête à 40 ms. C'est pourquoi l'exercice 6 ajoute
-`max_latency_ms`, puis discute du p95 : un centile oblige à garder l'historique
-des durées, pas seulement une somme.
+de 12 ms peut cacher une requête à 40 ms. `max_latency_ms` les montre, mais un
+maximum est un **unique** événement (démarrage à froid, ramasse-miettes) : il
+change d'un run à l'autre. Sur 100 prédictions identiques, il vaut 63,8 ms pour
+une moyenne de 49,5 — 1,3 fois, pas dix.
+
+Un centile (p95) serait plus juste, mais il oblige à garder **toutes** les
+durées, pas seulement une somme et un maximum. C'est un choix de coût : la
+mémoire d'une liste de 10 000 durées est dérisoire, mais elle ne survit pas au
+redémarrage, comme les compteurs.
+
+### La fenêtre de comparaison
+
+Un journal qui grossit rend l'alarme sourde : 40 relevés chauds noyés dans 240
+donnent un écart de 0,21 (aucune alerte), les mêmes 40 seuls donnent 1,53. La
+dérive n'est donc pas une propriété du relevé mais du **rapport** entre le
+relevé et l'historique. `--last N` laisse choisir la fenêtre : courte pour
+répondre à « et maintenant ? », longue pour voir une usure lente. Le seuil bas
+de 30 relevés reste la garde-fou : en dessous, aucune fenêtre n'est fiable.
 
 ## 3. Déploiement
 

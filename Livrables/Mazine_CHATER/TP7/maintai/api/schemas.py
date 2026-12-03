@@ -43,3 +43,4 @@ class HealthOut(BaseModel):
 
     status: str
     model_loaded: bool
+    version: str = Field(description="Version du code embarqué dans l'image")

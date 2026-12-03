@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from maintai import __version__
 from maintai.api.main import app
 
 HEADERS = {"X-API-Key": "test-key"}
@@ -10,7 +11,12 @@ HIGH_RISK = {"temperature_c": 85.0, "vibration_mm_s": 9.0, "load_pct": 95.0, "ru
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "model_loaded": True}
+    body = r.json()
+    # Champs vérifiés un par un : ajouter `version` (exercice 4) ne casse plus
+    # le test, mais retirer `status` ou `model_loaded` le casse toujours.
+    assert body["status"] == "ok"
+    assert body["model_loaded"] is True
+    assert body["version"] == __version__
 
 
 def test_predict_returns_probability(client):

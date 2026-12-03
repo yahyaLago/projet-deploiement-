@@ -28,11 +28,13 @@ class RequestStats:
         self.requests = 0
         self.errors = 0  # réponses 5xx : une panne de notre côté
         self.total_ms = 0.0
+        self.max_ms = 0.0  # la plus lente depuis le démarrage
         self.by_status: dict[int, int] = {}
 
     def record(self, status_code: int, ms: float) -> None:
         self.requests += 1
         self.total_ms += ms
+        self.max_ms = max(self.max_ms, ms)
         self.by_status[status_code] = self.by_status.get(status_code, 0) + 1
         if status_code >= 500:
             self.errors += 1
@@ -41,7 +43,9 @@ class RequestStats:
         return {
             "requests": self.requests,
             "errors": self.errors,
+            # La moyenne lisse les pics : le maximum les montre, sans historique.
             "mean_latency_ms": round(self.total_ms / self.requests, 1) if self.requests else 0.0,
+            "max_latency_ms": round(self.max_ms, 1),
             "by_status": {str(code): n for code, n in sorted(self.by_status.items())},
         }
 
