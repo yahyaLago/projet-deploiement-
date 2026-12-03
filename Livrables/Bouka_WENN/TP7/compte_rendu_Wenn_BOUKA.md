@@ -220,9 +220,11 @@ L'image, testée et construite par la CI pour chaque tag `v*`, est téléchargé
 
 - Lien de la pull request : https://github.com/wennbm06-afk/WennTP7/pull/2 (sprints 1 et 2), puis https://github.com/wennbm06-afk/WennTP7/pull/3 (v0.5.1, compte rendu, ADR 006)
 - La CI est verte sur la pull request : oui
-- Le tag `tp7` existe sur GitHub : oui 
+- Le tag `tp7` existe sur GitHub : oui
 - `git status` avant le commit : `.env`, `models/`, `logs/` ou `data/*.csv` apparaissaient-ils ? non (exclus par le `.gitignore`)
 
 ## 9. Ce qui reste flou
 
-…
+- **Quand réentraîner ?** `drift` signale une dérive au-delà de 0,5 écart-type, mais je ne sais pas à partir de quel écart, ni pendant combien de temps, il faut réentraîner plutôt que vérifier les capteurs. Et comme `drift` lit tout le journal, une hausse récente est diluée par les anciens relevés : il faudrait une fenêtre sur les derniers relevés.
+- **Le lien image ↔ modèle.** L'image vient du run du tag, mais le modèle est copié à la main depuis l'artefact (qui expire) : rien n'empêche de lancer une image avec le modèle d'un autre run. Faut-il mettre le modèle dans l'image, ou le versionner avec DVC ?
+- **Le retour arrière sans coupure.** `docker compose up -d` recrée le conteneur : l'API est indisponible quelques secondes. Je ne vois pas encore comment faire une bascule sans interruption sur une seule machine.
