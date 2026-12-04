@@ -140,9 +140,17 @@ de 30 relevés reste la garde-fou : en dessous, aucune fenêtre n'est fiable.
 ### L'image
 
 Le tag `v*` construit l'image et la pousse sur ghcr.io. Le nom suit
-`ghcr.io/<compte>/maintai:<tag>`. Le paquet doit être rendu public une fois
-dans les réglages GitHub, sinon la machine de déploiement reçoit
-« unauthorized ».
+`ghcr.io/<propriétaire du dépôt>/maintai:<tag>`. Le paquet doit être rendu
+public une fois dans les réglages GitHub, sinon la machine de déploiement
+reçoit « unauthorized ».
+
+Dans ce dépôt partagé, ce nom est déjà pris : `ghcr.io/yahyalago/maintai` a
+été publié depuis un autre dépôt de Yahya (`repo-test-s9`). Un `GITHUB_TOKEN`
+ne peut écrire que dans un paquet rattaché à son dépôt, donc l'étape de
+publication renvoie `permission_denied: write_package`, et un membre qui n'est
+pas administrateur ne peut pas rattacher le paquet. L'image de ce livrable est
+donc publiée depuis le compte du membre :
+`ghcr.io/mazhine/maintai:v0.5.0`, publique, tirée sans identifiant.
 
 ### La machine de déploiement
 
@@ -150,6 +158,10 @@ Elle n'a ni Python, ni le code source : seulement Docker, un `compose.yaml`,
 un `.env` et l'artefact `maintai-modele` (le modèle et les données produits
 par le même run). Le `compose.yaml` de `deploy/` ne contient pas de `build:` :
 il télécharge `${MAINTAI_IMAGE}`.
+
+L'artefact contient tout `models/` : le `.joblib` **et** `model_info.json`.
+Avec le seul `.joblib`, le conteneur démarre mais `/health` répond
+`model_loaded: false` et `/v1/predict` renvoie 503.
 
 ### Le retour arrière
 

@@ -170,9 +170,62 @@ seulement une somme et un maximum.
 
 ## 4. Sprint 3 — publier et déployer
 
-Un tag `v*` publie `ghcr.io/<compte>/maintai:<tag>`. La machine de déploiement
-ne reçoit que `deploy/compose.yaml`, un `.env` et l'artefact `maintai-modele`
-du run : ni Python, ni code source.
+Un tag `v*` doit publier `ghcr.io/<compte>/maintai:<tag>`. La machine de
+déploiement ne reçoit que `deploy/compose.yaml`, un `.env` et l'artefact
+`maintai-modele` du run : ni Python, ni code source.
+
+**Le tag a été poussé, et la publication a échoué.** Le job `test` et le test
+de fumée passent ; l'étape « Publier l'image » renvoie :
+
+```text
+error from registry: permission_denied: write_package
+```
+
+Ce n'est pas un bug du workflow. Le paquet `ghcr.io/yahyalago/maintai` existe
+déjà : il a été publié aujourd'hui à 11:16 depuis un **autre** dépôt de Yahya
+(`repo-test-s9`, visible dans le label `org.opencontainers.image.source`). Un
+`GITHUB_TOKEN` ne peut écrire que dans un paquet rattaché à **son** dépôt, et
+je n'ai pas les droits pour le rattacher (sur ce dépôt je suis `push`, pas
+`admin`). Le nom `maintai` est donc déjà pris, et je ne peux ni le revendiquer
+ni changer sa visibilité.
+
+**La solution appliquée** : publier l'image depuis mon compte, sous
+`ghcr.io/mazhine/maintai:v0.5.0`, puis la rendre publique. J'ai demandé à
+GitHub le droit `write:packages`, poussé l'image (1,13 Go), et changé la
+visibilité dans les réglages du paquet. Vérification :
+
+```text
+docker logout ghcr.io
+docker rmi ghcr.io/mazhine/maintai:v0.5.0 maintai:0.5.0 maintai:0.5.2
+docker pull ghcr.io/mazhine/maintai:v0.5.0
+Status: Downloaded newer image for ghcr.io/mazhine/maintai:v0.5.0
+```
+
+Le `pull` se fait **sans aucun identifiant** : c'est la preuve que le paquet
+est public. Le digest est le même que celui de l'image construite en local
+(`sha256:a1667a81…`).
+
+**Le vrai test sur ce PC.** Le conteneur est lancé depuis un dossier qui ne
+contient que le `.env`, `data/sensors.csv` et `models/` — pas un seul `.py` :
+
+```text
+health : {"status":"ok","model_loaded":true,"version":"0.5.0"}
+
+50 relevés normaux  -> drift 0.02  ok        code 0
+50 relevés +15 °C   -> drift 0.76  DÉRIVE    code 1
+
+stats : {"requests":101,"errors":0,"mean_latency_ms":51.8,
+         "max_latency_ms":60.9,"by_status":{"200":101}}
+```
+
+**Un piège rencontré, et il vaut la peine d'être noté.** Au premier lancement,
+`/health` a répondu `model_loaded:false`. Le `model.joblib` était bien monté,
+mais le chargeur lit aussi `model_info.json` (noms des features, seuil) : avec
+un seul fichier, il échoue et l'API répond 503 à chaque prédiction. L'artefact
+`maintai-modele` du CI contient **tout** `models/` ; sur un PC de déploiement,
+il faut donc dézipper l'artefact entier, pas seulement le `.joblib`. C'est la
+version « il manque un fichier » du piège « models n'est pas à côté de
+compose.yaml » du polycopié.
 
 **Le retour arrière tient en une ligne** : `MAINTAI_IMAGE` passe de `v0.5.1` à
 `v0.5.0`, puis `docker compose up -d`. L'image existe déjà, rien n'est
@@ -198,9 +251,10 @@ Mesure : promotion en `0.5.2`, `/health` répond `"version":"0.5.2"` ; retour
 en `0.5.0`, il répond `"version":"0.5.0"`.
 
 **Exercice 7 — préproduction puis production.** Faute de trois PC, la
-production est un conteneur sur le port 8000, la préproduction un conteneur
-`0.5.2` sur 8001, et le troisième « PC » est la machine hôte qui interroge les
-deux par HTTP. Quatre critères mesurables :
+production est un conteneur sur le port 8000 (l'image publique `v0.5.0` tirée
+de ghcr), la préproduction un conteneur `0.5.2` sur 8001 (construit en local
+pour la candidate), et le troisième « PC » est la machine hôte qui interroge
+les deux par HTTP. Quatre critères mesurables :
 
 | Critère | Attendu | Obtenu |
 |---|---|---|

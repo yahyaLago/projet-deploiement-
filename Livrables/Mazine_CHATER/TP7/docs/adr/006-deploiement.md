@@ -32,6 +32,11 @@ version posait problème, revenir en arrière demandait de tout refaire.
 
 - Le paquet ghcr.io doit être public, sinon la machine de déploiement ne peut
   pas le télécharger.
+- Le nom du paquet doit être libre **pour le dépôt qui publie**. Ici,
+  `ghcr.io/yahyalago/maintai` appartient déjà à un autre dépôt de Yahya :
+  le `GITHUB_TOKEN` du workflow reçoit `permission_denied: write_package`.
+  L'image est donc publiée sous `ghcr.io/mazhine/maintai:v0.5.0`, rendue
+  publique et tirée sans identifiant.
 - Chaque version déployée doit être taguée : un `docker compose up` avec un tag
   non publié échoue.
 - L'artefact du modèle doit être téléchargé depuis la page du run et dézippé à

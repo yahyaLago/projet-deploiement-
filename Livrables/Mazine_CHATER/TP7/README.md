@@ -76,6 +76,12 @@ historique, pas une fenêtre : c'est à la commande de choisir.
 
 ## Déployer sur une autre machine
 
+L'image publiée par ce livrable est `ghcr.io/mazhine/maintai:v0.5.0` : elle est
+publique, donc `docker pull` fonctionne sans identifiant. Le paquet
+`ghcr.io/yahyalago/maintai` du dépôt, lui, appartient à un autre dépôt de Yahya
+et ne peut pas être écrit par le `GITHUB_TOKEN` de celui-ci (voir
+`CR_TP7_Mazine_CHATER.md`, section 4).
+
 Sur la machine de déploiement, il faut Docker, un dossier `deploy/`, un `.env`
 et l'artefact `maintai-modele` dézippé à côté :
 
@@ -86,6 +92,10 @@ copy .env.example .env      # puis MAINTAI_IMAGE et la clé
 docker compose up -d
 ipconfig                    # l'IPv4 de la carte Wi-Fi
 ```
+
+L'artefact contient **tout** le dossier `models/` : le `.joblib` et
+`model_info.json`. Avec le seul `.joblib`, l'API démarre mais `/health` répond
+`model_loaded: false` et chaque prédiction renvoie 503.
 
 Depuis un autre PC : `http://<IP>:8000/health`, `http://<IP>:8501`.
 

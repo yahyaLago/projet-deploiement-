@@ -246,10 +246,11 @@ maintai-prod  maintai:0.5.0  Up 1 second
 ```
 
 **Écart.** Aucun sur le test : c'est bien `test_health` qui tombe, et pour la
-raison prévue. Une précision : la publication sur ghcr.io n'est pas faite ici
-(pas de tag poussé) ; les deux versions sont deux images construites en local
-(`maintai:0.5.0`, `maintai:0.5.2`) et le « retour arrière » est le même geste —
-changer le nom d'image et relancer.
+raison prévue. La promotion et le retour arrière ci-dessus ont été faits avec
+deux images construites en local. Depuis, la `0.5.0` a été publiée pour de
+vrai sur `ghcr.io/mazhine/maintai:v0.5.0`, puis tirée **sans identifiant** sur
+ce PC ; le geste est identique, seule l'origine de l'image change (compte
+rendu, section 4).
 
 **Fallait-il changer le test ou renoncer au champ ?** Changer le test. Un test
 qui interdit d'**ajouter** un champ transforme chaque évolution en régression ;
@@ -362,9 +363,10 @@ en l'état.
 ## Exercice 7 — Préproduction, puis production
 
 Le polycopié demande trois PC. Je n'en ai qu'un : la production est un
-conteneur sur le port 8000, la préproduction un conteneur sur le port 8001
-(image `0.5.2`), et le « troisième PC » est la machine hôte, qui interroge les
-deux par HTTP — exactement ce que ferait un camarade avec son navigateur.
+conteneur sur le port 8000 (l'image publique `v0.5.0` tirée de ghcr), la
+préproduction un conteneur sur le port 8001 (image `0.5.2` construite en
+local), et le « troisième PC » est la machine hôte, qui interroge les deux par
+HTTP — exactement ce que ferait un camarade avec son navigateur.
 
 **Prédiction.** La préproduction révèle surtout ce que la CI ne voit pas : le
 modèle absent (503) et l'accès réseau depuis une autre machine.
