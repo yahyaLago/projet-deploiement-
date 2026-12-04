@@ -30,3 +30,4 @@ class PredictionOut(BaseModel):
 class HealthOut(BaseModel):
     status: str
     model_loaded: bool
+    version: str = Field(description="Version de l'API qui répond (maintai.__version__)")

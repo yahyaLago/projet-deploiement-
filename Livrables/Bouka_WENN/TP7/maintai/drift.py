@@ -5,6 +5,7 @@ en nombre d'écarts-types de l'entraînement. Au-delà de la limite, on signale 
 
 Usage : python -m maintai.drift                 (lit data/sensors.csv et logs/predictions.jsonl)
         python -m maintai.drift --limit 0.3
+        python -m maintai.drift --last 60       (seulement les 60 derniers relevés)
 Code de sortie : 0 si tout va bien, 1 si une variable dérive (utilisable dans un script ou la CI).
 """
 import argparse
@@ -42,10 +43,13 @@ def load_predictions(path: Path) -> pd.DataFrame:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m maintai.drift")
     p.add_argument("--limit", type=float, default=LIMIT, help="écart toléré, en écarts-types")
+    p.add_argument("--last", type=int, default=None, help="ne comparer que les N derniers relevés")
     args = p.parse_args(argv or [])
     settings = get_settings()
     reference = load_data(settings.data_path)
     current = load_predictions(settings.predictions_log)
+    if args.last:
+        current = current.tail(args.last)   # le journal est dans l'ordre d'arrivée
     if len(current) < MIN_ROWS:
         print(f"{len(current)} relevés reçus : il en faut au moins {MIN_ROWS} pour juger.")
         return 0

@@ -63,3 +63,29 @@ def test_drift_command_exit_code(settings_env, capsys):
     assert drift_main() == 1
     assert "DÉRIVE" in capsys.readouterr().out
     log.unlink()
+
+
+def test_drift_last_window_sees_recent_hot_readings(settings_env):
+    """Exercice 3 : 200 normaux puis 40 chauds. Tout le journal : dilué ; les 40 derniers : dérive."""
+    log = settings_env / "logs" / "predictions.jsonl"
+    log.parent.mkdir(exist_ok=True)
+    normal = make_dataset(200, seed=1)
+    hot = make_dataset(40, seed=2)
+    hot["temperature_c"] += 15
+    log.write_text(normal.to_json(orient="records", lines=True) + hot.to_json(orient="records", lines=True),
+                   encoding="utf-8")
+    assert drift_main() == 0
+    assert drift_main(["--last", "40"]) == 1
+    log.unlink()
+
+
+def test_stats_keep_the_slowest_request():
+    """Exercice 6 : 2 ; 3 ; 40 ; 2,5 ms -> moyenne 11,9 et maximum 40."""
+    from maintai.monitoring import RequestStats
+
+    stats = RequestStats()
+    for ms in (2, 3, 40, 2.5):
+        stats.record(200, ms)
+    summary = stats.summary()
+    assert summary["mean_latency_ms"] == 11.9
+    assert summary["max_latency_ms"] == 40
