@@ -358,3 +358,20 @@ remettre le tag précédent dans `MAINTAI_IMAGE`, puis à relancer
 - Le coût réel d'un runner GitHub pour un projet qui grossirait.
 - Le temps de bascule réel d'un endpoint managé Azure ML, comparé à notre
   `docker compose up -d`.
+
+## 11. Ce qui reste à débloquer
+
+Le run du tag `v0.5.0` reste rouge, uniquement sur « Publier l'image ». Tant
+que le paquet `ghcr.io/yahyalago/maintai` appartient à l'autre dépôt de Yahya
+(`repo-test-s9`), le `GITHUB_TOKEN` de ce dépôt n'a pas le droit d'y écrire.
+Deux gestes le débloqueraient, et aucun ne dépend de moi :
+
+1. Yahya rattache le paquet `maintai` à ce dépôt (page du paquet → *Connect
+   repository*), ou le supprime s'il ne sert plus ;
+2. Yahya me passe `admin` sur le dépôt, ce qui donne aussi la main sur le
+   paquet.
+
+En attendant, l'image publiée sous `ghcr.io/mazhine/maintai:v0.5.0` est
+publique, tirée sans identifiant et testée sur ce PC : la chaîne complète
+(construire → publier → tirer → lancer → simuler → mesurer) a bien été
+déroulée de bout en bout.
