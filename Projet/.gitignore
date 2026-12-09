@@ -1,0 +1,22 @@
+# Environnement Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets et configuration locale
+.env
+
+# Donnees brutes : elles se telechargent avec scripts/download_data.py
+data/raw/*
+!data/raw/.gitkeep
+
+# Modeles entraines : ils se recreent avec python -m predimaint.train
+models/*
+!models/.gitkeep
+
+# Suivi MLflow local
+mlruns/
+mlflow.db

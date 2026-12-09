@@ -1,0 +1,48 @@
+# Deux services, une seule image :
+# - api : FastAPI/uvicorn, modele monte en lecture seule ;
+# - ui  : Streamlit, qui appelle l'API par le reseau interne Docker.
+#
+# Prérequis : un fichier .env (voir .env.example) et models/model.joblib
+# produit par `python -m predimaint.train`.
+services:
+  api:
+    build: .
+    image: predimaint:0.1.0
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./models:/app/models:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    image: predimaint-ui:0.1.0
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    environment:
+      PREDIMAINT_API_URL: http://api:8000
+      PREDIMAINT_API_KEY: ${PREDIMAINT_API_KEY}
+    command:
+      - streamlit
+      - run
+      - ui/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501

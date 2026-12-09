@@ -1,0 +1,16 @@
+# Rien de ce qui suit n'a besoin d'etre dans l'image de service.
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+tests
+docs
+data
+mlruns
+mlflow.db
+models
+.env
+*.md

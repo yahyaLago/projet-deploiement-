@@ -1,0 +1,6 @@
+# Dependances de l'interface uniquement.
+# L'interface n'a pas besoin de scikit-learn : elle appelle l'API par HTTP.
+# Separer les images evite le conflit numpy 1.x / pyarrow recent que
+# provoquerait l'installation de Streamlit dans l'image de l'API.
+streamlit==1.67.0
+requests==2.33.0

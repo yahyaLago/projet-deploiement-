@@ -1,0 +1,12 @@
+# Dependances du service (API seule).
+# L'interface a son propre fichier (requirements-ui.txt) et sa propre image :
+# Streamlit tire pyarrow, qui exige numpy >= 2, alors que scikit-learn 1.8 et
+# pandas 2.2 tournent tres bien avec numpy 1.26. Se melanger les deux dans une
+# image unique casse l'installation.
+fastapi==0.141.1
+uvicorn[standard]==0.54.0
+pydantic==2.12.5
+scikit-learn==1.8.0
+pandas==2.2.0
+numpy==1.26.4
+joblib==1.5.3
