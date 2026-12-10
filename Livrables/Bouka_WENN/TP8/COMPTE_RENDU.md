@@ -1,6 +1,6 @@
 # Compte rendu · TP8, partie 1 : un LLM dans MaintAI, et la recherche par le sens
 
-**Groupe :** G1 5IADATA Moulay Youssef  ·  **Membres :** Wenn Bouka, Yahya Baid  ·  **Date :** 10/12/2026, 10:58
+**Groupe :** G1 5IADATA Moulay Youssef  ·  **Membres :** Wenn Bouka  ·  **Date :** 10/12/2026, 10:58
 
 > Remplissez chaque partie dans ce fichier, puis rendez-le avec la pull request du TP8.
 > Collez les sorties du terminal entre les lignes ``` (trois accents graves).
