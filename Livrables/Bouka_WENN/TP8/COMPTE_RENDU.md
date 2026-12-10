@@ -208,10 +208,12 @@ faire lire au LLM en séance 11.
    0,40 est au niveau du « sans rapport ». Un score ne se lit qu'en comparaison avec les autres scores du même modèle.
 
 ## 6. Le rendu Git
-
 Branche, commits, lien de la pull request, état de la CI (verte ?) :
 
-… (branche `tp8-bouka-wenn`, pull request `tp8-bouka-wenn` → `main`, lien et état de la CI à compléter après le push ; puis `git tag tp8` et `git push --tags`)
+Branche : tp8-bouka-wenn
+Commit : bc56d73 « TP8 de Wenn Bouka (LLM, recherche par le sens, ADR 007) »
+Pull request : #13 tp8-bouka-wenn → main, fusionnée le 10/12/2026 (commit de fusion a1c55d6)
+CI : verte, workflow ci réussi (jobs test et image en succès) : exécution
 
 ## 7. Ce qui reste flou
 
