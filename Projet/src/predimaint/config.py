@@ -23,6 +23,7 @@ class Settings:
 
     api_key: str | None
     model_path: Path
+    docs_dir: Path
     log_level: str = "INFO"
     version: str = VERSION
 
@@ -33,10 +34,17 @@ def get_settings() -> Settings:
     On ne memorise pas le resultat : les tests peuvent changer les variables
     entre deux appels sans redemarrer le processus.
     """
+    docs_dir = Path(os.getenv("PREDIMAINT_DOCS_DIR") or "docs/fiches")
+    if not docs_dir.is_absolute():
+        # Un chemin relatif se lit depuis la racine du projet, pas depuis le
+        # dossier courant : l'API fonctionne ainsi lancée de n'importe où.
+        docs_dir = RACINE / docs_dir
+
     return Settings(
         api_key=os.getenv("PREDIMAINT_API_KEY") or None,
         model_path=Path(
             os.getenv("PREDIMAINT_MODEL_PATH", str(RACINE / "models" / "model.joblib"))
         ),
+        docs_dir=docs_dir,
         log_level=os.getenv("PREDIMAINT_LOG_LEVEL", "INFO").upper(),
     )

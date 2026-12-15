@@ -13,6 +13,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+FailureMode = Literal["TWF", "HDF", "PWF", "OSF", "RNF"]
+
 
 class SensorReading(BaseModel):
     """Un releve de capteurs pour un cycle machine."""
@@ -69,6 +71,13 @@ class PredictionResponse(BaseModel):
     failure_probability: float = Field(..., ge=0, le=1)
     threshold: float = Field(..., ge=0, le=1, description="Seuil de decision applique.")
     alert_level: Literal["low", "medium", "high"]
+    likely_mode: FailureMode | None = Field(
+        default=None,
+        description=(
+            "Mode de panne probable, deduit par regles physiques. "
+            "Sert a orienter l'assistant documentaire ; ce n'est pas une sortie du modele."
+        ),
+    )
     top_factors: list[FactorContribution]
     model_version: str
 
@@ -89,3 +98,38 @@ class ModelInfoResponse(BaseModel):
     metrics: dict[str, float]
     trained_at: str
     features: list[str]
+
+
+class AssistantQuery(BaseModel):
+    """Question posee a l'assistant documentaire."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(
+        ...,
+        min_length=3,
+        max_length=500,
+        description="Question en langage naturel (symptome, mode de panne, procedure).",
+    )
+    failure_mode: FailureMode | None = Field(
+        default=None,
+        description="Restreint la recherche a la fiche de ce mode de panne.",
+    )
+
+
+class AssistantSource(BaseModel):
+    """Un passage retrouve, avec sa source explicite."""
+
+    document: str
+    section: str
+    mode: str
+    extrait: str
+    score: float
+
+
+class AssistantResponse(BaseModel):
+    """Reponse sourcée de l'assistant."""
+
+    answer: str
+    sources: list[AssistantSource]
+    mode: str | None = None

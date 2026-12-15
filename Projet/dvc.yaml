@@ -1,0 +1,44 @@
+# Pipeline DVC de PrediMaint : des donnees brutes au modele pret a servir.
+#
+# Pourquoi DVC alors que les donnees et le modele sont deja hors Git ?
+# - `dvc repro` rejoue la chaine complete (telechargement verifie, puis
+#   entrainement) des que le code, les parametres ou les donnees changent ;
+# - `dvc.lock` (suivi dans Git) fige les empreintes des entrees et sorties :
+#   on sait avec quel CSV et quel code le modele publie a ete produit ;
+# - le cache DVC (`.dvc/cache`, non pousse) evite de retraiter un etage deja
+#   calcule.
+#
+# Usage :
+#     dvc repro              # rejoue seulement ce qui a change
+#     dvc metrics show       # relit reports/metrics.json
+#     dvc dag                # affiche le graphe download -> train
+stages:
+  download:
+    desc: Telecharge AI4I 2020 (UCI) et verifie l'empreinte SHA-256.
+    cmd: python scripts/download_data.py
+    deps:
+      - scripts/download_data.py
+    outs:
+      - data/raw/ai4i2020.csv
+
+  train:
+    desc: Entraine la foret, choisit le seuil par validation croisee, ecrit le bundle.
+    cmd: >-
+      python scripts/train.py
+      --data data/raw/ai4i2020.csv
+      --n-estimators ${train.n_estimators}
+      --test-size ${train.test_size}
+      --seed ${train.seed}
+      --metrics-out reports/metrics.json
+    deps:
+      - src/predimaint
+      - scripts/train.py
+    params:
+      - train.n_estimators
+      - train.test_size
+      - train.seed
+    outs:
+      - models/model.joblib
+    metrics:
+      - reports/metrics.json:
+          cache: false

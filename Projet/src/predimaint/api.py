@@ -1,9 +1,11 @@
 """API FastAPI du service de prediction de panne.
 
 Endpoints :
-- `GET  /health`  : etat du service et chargement du modele (public) ;
-- `POST /predict` : score de panne (cle `X-API-Key` obligatoire) ;
-- `GET  /model`   : metadonnees du modele charge (public).
+- `GET  /health`    : etat du service et chargement du modele (public) ;
+- `POST /predict`   : score de panne (cle `X-API-Key` obligatoire) ;
+- `GET  /model`     : metadonnees du modele charge (public) ;
+- `POST /assistant` : recherche documentaire sourcee sur les fiches de
+  maintenance (cle `X-API-Key` obligatoire).
 
 L'API demarre meme sans modele : `/health` reste observable et `/predict`
 repond 503 avec un message actionnable. C'est plus facile a diagnostiquer
@@ -19,7 +21,10 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 
 from .config import get_settings
 from .predict import Predictor
+from .rag import Assistant
 from .schemas import (
+    AssistantQuery,
+    AssistantResponse,
     HealthResponse,
     ModelInfoResponse,
     PredictionResponse,
@@ -35,6 +40,7 @@ async def lifespan(app: FastAPI):
     """Charge le modele au demarrage, sans faire tomber le service s'il manque."""
     settings = get_settings()
     app.state.predictor = None
+    app.state.assistant = None
 
     if not settings.api_key:
         logger.warning(
@@ -50,6 +56,19 @@ async def lifespan(app: FastAPI):
             "Modele introuvable (%s) : /predict repondra 503. "
             "Lancez python -m predimaint.train.",
             settings.model_path,
+        )
+
+    try:
+        app.state.assistant = Assistant(settings.docs_dir)
+        logger.info(
+            "Assistant documentaire : %d passages indexes depuis %s",
+            len(app.state.assistant.passages),
+            settings.docs_dir,
+        )
+    except FileNotFoundError:
+        logger.warning(
+            "Fiches introuvables (%s) : /assistant repondra 503.",
+            settings.docs_dir,
         )
 
     yield
@@ -108,3 +127,26 @@ def model_info(request: Request) -> ModelInfoResponse:
     """Metadonnees du modele : seuil, metriques, date d'entrainement."""
     predictor = _predictor(request)
     return ModelInfoResponse(**predictor.info)
+
+
+@app.post(
+    "/assistant",
+    response_model=AssistantResponse,
+    tags=["assistant"],
+    dependencies=[Depends(verify_api_key)],
+)
+def assistant(query: AssistantQuery, request: Request) -> AssistantResponse:
+    """Retrouve la procedure de maintenance adaptee, avec sa source.
+
+    Recherche TF-IDF dans les fiches Markdown : pas d'appel exterieur, pas de
+    texte invente. La reponse est un extrait de fiche, cite avec son document
+    et sa section.
+    """
+    assistant_ = request.app.state.assistant
+    if assistant_ is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Assistant documentaire indisponible : fiches non chargees.",
+        )
+    resultat = assistant_.answer(query.question, mode=query.failure_mode)
+    return AssistantResponse(**resultat)

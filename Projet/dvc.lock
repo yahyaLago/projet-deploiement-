@@ -1,0 +1,41 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python scripts/download_data.py
+    deps:
+    - path: scripts/download_data.py
+      hash: md5
+      md5: 26befca82d7b8b6f5094f41326df1c81
+      size: 2197
+    outs:
+    - path: data/raw/ai4i2020.csv
+      hash: md5
+      md5: f0adaa9c5e25366c6df1cc2684479871
+      size: 522048
+  train:
+    cmd: python scripts/train.py --data data/raw/ai4i2020.csv --n-estimators 300 --test-size
+      0.2 --seed 42 --metrics-out reports/metrics.json
+    deps:
+    - path: scripts/train.py
+      hash: md5
+      md5: 04481f47fa4d7da57a80467b6131b4fa
+      size: 568
+    - path: src/predimaint
+      hash: md5
+      md5: 64a0ee3849beb1f47ad546172bea7543.dir
+      size: 44921
+      nfiles: 11
+    params:
+      params.yaml:
+        train.n_estimators: 300
+        train.seed: 42
+        train.test_size: 0.2
+    outs:
+    - path: models/model.joblib
+      hash: md5
+      md5: 48a79ecb3243af608793b372790f1969
+      size: 5510159
+    - path: reports/metrics.json
+      hash: md5
+      md5: 97ca6a3aed2bcea387c0aadd0a9a7d8f
+      size: 361

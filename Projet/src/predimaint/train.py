@@ -28,6 +28,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
+    brier_score_loss,
     confusion_matrix,
     f1_score,
     fbeta_score,
@@ -67,6 +68,9 @@ def compute_metrics(y_true: Any, probabilites: np.ndarray, seuil: float) -> dict
         "f2": round(float(fbeta_score(y_true, predictions, beta=2, zero_division=0)), 4),
         "pr_auc": round(float(average_precision_score(y_true, probabilites)), 4),
         "roc_auc": round(float(roc_auc_score(y_true, probabilites)), 4),
+        # Score de Brier : erreur quadratique moyenne de la probabilite predite.
+        # Sert de diagnostic de calibration (le modele n'est pas calibre).
+        "brier": round(float(brier_score_loss(y_true, probabilites)), 5),
         "false_alarm_rate": round(float(faux_alertes), 4),
         "tp": float(tp),
         "fp": float(fp),
@@ -311,8 +315,27 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--n-synthetic", type=int, default=4_000)
     parser.add_argument("--model-dir", type=Path, default=RACINE / "models")
     parser.add_argument("--n-estimators", type=int, default=300)
+    parser.add_argument("--seed", type=int, default=42, help="graine du decoupage et du modele")
+    parser.add_argument("--test-size", type=float, default=0.2)
+    parser.add_argument(
+        "--metrics-out",
+        type=Path,
+        help="ecrit aussi les metriques du test dans ce fichier JSON (suivi DVC)",
+    )
     parser.add_argument("--no-mlflow", action="store_true", help="ne pas journaliser dans MLflow")
     return parser.parse_args()
+
+
+def _ecrire_metriques(rapport: dict[str, Any], chemin: Path) -> None:
+    """Ecrit un JSON plat lisible par `dvc metrics show` et par la CI."""
+    contenu = {
+        "threshold": rapport["threshold"],
+        **rapport["metrics"],
+        "baseline_logistique_recall": rapport["baselines"]["logistique"]["recall"],
+        "baseline_logistique_f2": rapport["baselines"]["logistique"]["f2"],
+    }
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(json.dumps(contenu, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -336,8 +359,12 @@ def main() -> None:
         df,
         model_dir=args.model_dir,
         n_estimators=args.n_estimators,
+        test_size=args.test_size,
+        seed=args.seed,
         log_mlflow=not args.no_mlflow,
     )
+    if args.metrics_out:
+        _ecrire_metriques(rapport, args.metrics_out)
     _afficher(rapport)
     print(json.dumps({"threshold": rapport["threshold"], "metrics": rapport["metrics"]}))
 

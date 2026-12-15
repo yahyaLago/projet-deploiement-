@@ -1,0 +1,18 @@
+{
+  "threshold": 0.31,
+  "accuracy": 0.991,
+  "precision": 0.8788,
+  "recall": 0.8529,
+  "f1": 0.8657,
+  "f2": 0.858,
+  "pr_auc": 0.8688,
+  "roc_auc": 0.9714,
+  "brier": 0.00881,
+  "false_alarm_rate": 0.0041,
+  "tp": 58.0,
+  "fp": 8.0,
+  "fn": 10.0,
+  "tn": 1924.0,
+  "baseline_logistique_recall": 0.6029,
+  "baseline_logistique_f2": 0.4988
+}

@@ -1,0 +1,7 @@
+# Fichiers que DVC ignore pour le calcul des empreintes.
+# Sans cette regle, chaque execution de pytest ou de l'API recreerait des
+# fichiers __pycache__ dans src/predimaint et invaliderait l'etage train.
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/

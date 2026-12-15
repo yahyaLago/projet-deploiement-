@@ -1,0 +1,7 @@
+# Parametres du pipeline DVC.
+# `dvc repro` les injecte dans la commande d'entrainement (dvc.yaml) ; les
+# modifier marque l'etape `train` comme a refaire.
+train:
+  n_estimators: 300
+  test_size: 0.2
+  seed: 42

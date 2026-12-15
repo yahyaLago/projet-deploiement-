@@ -92,6 +92,14 @@ if envoye:
             getattr(st, style)(f"{libelle} — prediction : "
                                f"{'PANNE' if resultat['prediction'] else 'pas de panne'}")
 
+            mode = resultat.get("likely_mode")
+            if mode:
+                st.info(
+                    f"Mode de panne probable d'apres les seuils constructeur : {mode}. "
+                    "Ce n'est pas une sortie du modele ; servez-vous-en pour consulter "
+                    "la fiche de maintenance ci-dessous."
+                )
+
             st.subheader("Variables qui pesent dans ce releve")
             facteurs = pd.DataFrame(resultat["top_factors"])
             if not facteurs.empty:
@@ -101,3 +109,36 @@ if envoye:
                 st.info("Aucune variable ne sort nettement de l'ordinaire.")
 
             st.caption(f"Version du modele : {resultat['model_version']}")
+
+            # --- Assistant documentaire -----------------------------------
+            # Appel separe : l'assistant ne refait pas de prediction, il
+            # cherche la procedure dans les fiches Markdown et cite sa source.
+            st.subheader("Que faire ? Assistant maintenance")
+            question = st.text_input(
+                "Question (symptôme, mode de panne, procédure)",
+                value=(
+                    f"Symptômes et procédure pour le mode {mode} ?" if mode else ""
+                ),
+                key="question_assistant",
+            )
+            if st.button("Chercher dans les fiches") and question.strip():
+                try:
+                    rep = requests.post(
+                        f"{api_url.rstrip('/')}/assistant",
+                        json={"question": question, "failure_mode": mode},
+                        headers={"X-API-Key": api_key},
+                        timeout=10,
+                    )
+                except requests.RequestException as erreur:
+                    st.error(f"API injoignable : {erreur}")
+                else:
+                    if rep.status_code != 200:
+                        st.error(f"Erreur {rep.status_code} : {rep.text}")
+                    else:
+                        contenu = rep.json()
+                        st.write(contenu["answer"])
+                        for source in contenu["sources"]:
+                            st.caption(
+                                f"Source : {source['document']} > {source['section']} "
+                                f"(score {source['score']})"
+                            )

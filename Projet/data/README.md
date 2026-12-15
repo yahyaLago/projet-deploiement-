@@ -1,32 +1,39 @@
-# Donnees
+# Données
 
-Les donnees brutes ne sont **pas** versionnees dans Git.
+Les données brutes ne sont **pas** versionnées dans Git.
 
 ```bash
 python scripts/download_data.py
 ```
 
-Le script telecharge l'archive officielle UCI (AI4I 2020, licence CC BY 4.0),
-verifie son empreinte SHA-256 et ecrit `data/raw/ai4i2020.csv` (10 000 lignes).
+Le script télécharge l'archive officielle UCI (AI4I 2020, licence CC BY 4.0),
+vérifie son empreinte SHA-256 et écrit `data/raw/ai4i2020.csv` (10 000 lignes).
 
-Sans reseau, le projet fonctionne avec le jeu synthetique integre :
-
-```bash
-python -m predimaint.train --synthetic
-```
-
-Le jeu synthetique imite les mecanismes de panne du vrai jeu (usure, dissipation
-thermique, puissance, surcharge, panne aleatoire). Il sert aux tests et aux
-demonstrations hors ligne ; les metriques obtenues ne remplacent pas celles du
-vrai jeu de donnees.
-
-## Versionnement prevu
-
-DVC est prevu pour versionner les donnees et les modeles sans les mettre dans
-Git. La commande de reference sera :
+Sans réseau, le projet fonctionne avec le jeu synthétique intégré :
 
 ```bash
-dvc add data/raw/ai4i2020.csv
+python scripts/train.py --synthetic
 ```
 
-Tant que le volume reste petit, le script de telechargement suffit.
+Le jeu synthétique imite les mécanismes de panne du vrai jeu (usure, dissipation
+thermique, puissance, surcharge, panne aléatoire). Il sert aux tests et aux
+démonstrations hors ligne ; les métriques obtenues ne remplacent pas celles du
+vrai jeu de données.
+
+## Versionnement avec DVC
+
+La chaîne est décrite dans `dvc.yaml` (racine du projet) :
+
+- étage `download` : lance `scripts/download_data.py` et produit
+  `data/raw/ai4i2020.csv` ;
+- étage `train` : entraîne le modèle, écrit `models/model.joblib` et
+  `reports/metrics.json`.
+
+```bash
+dvc repro          # rejoue seulement ce qui a changé
+dvc metrics show   # seuil, F2, rappel, Brier, ...
+```
+
+`dvc.lock` fige les empreintes des données et du modèle ; le cache DVC reste
+local (aucun stockage distant configuré). `dvc repro` sait tout reconstruire
+depuis l'URL UCI vérifiée par SHA-256.

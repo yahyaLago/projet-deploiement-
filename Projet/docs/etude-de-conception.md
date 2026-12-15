@@ -1,9 +1,9 @@
 # Étude de conception — Prédiction de panne de machines
 
 **Sujet n° 1** — Composant ML obligatoire + assistant RAG (optionnel)
-**Groupe :** Mazine CHATER *(à compléter si le groupe compte d'autres membres)*
-**Version :** 1.0 — Phase 1 (cadrage) et jalons des sections 6 à 9
-**Date :** 09/12/2026
+**Groupe :** Mazine CHATER, Yahya BAID, Wenn BOUKA, Ahmed RAOUI
+**Version :** 2.0 — version finale (projet livré le 16/12/2026)
+**Date :** 16/12/2026
 
 > Ce document suit la trame imposée : sections 1 à 5 (cahier de cadrage),
 > puis sections 6 à 9 (architecture, choix technologiques, risques, limites).
@@ -22,11 +22,14 @@ un **niveau d'alerte** et les **variables qui pèsent** dans la décision.
 Le responsable de maintenance garde la main : le système aide à décider, il
 ne déclenche aucun arrêt automatique.
 
-Le projet est découpé en trois briques : des **règles de seuils** pour les
-dépassements critiques, un **modèle supervisé** (Random Forest) pour la panne
-imminente, et un **assistant RAG** optionnel pour retrouver la procédure
-d'intervention. Cette étude ne livre que les deux premières briques ; la
-troisième est décrite comme extension.
+Le projet est découpé en trois briques, toutes livrées : des **règles de
+seuils** pour les dépassements critiques (elles orientent aussi le mode de
+panne probable), un **modèle supervisé** (Random Forest) pour la panne
+imminente, et un **assistant documentaire** qui retrouve la procédure
+d'intervention dans cinq fiches de maintenance et **cite sa source**. Pour
+rester hors ligne et sans hallucination possible, cet assistant fait de la
+recherche TF-IDF extractive (pas de modèle de langage génératif) : la réponse
+est un extrait de fiche, pas un texte inventé.
 
 ---
 
@@ -99,9 +102,10 @@ plus simple qui résout le besoin.
 seuil critique est franchi, l'alerte est immédiate et le modèle ne peut pas la
 « diluer ». Le modèle intervient ensuite pour le risque diffus.
 
-**Ce qu'on ne fait pas dans cette phase.** Pas de RAG (extension), pas de
-prédiction de durée de vie restante (RUL), pas de pilotage direct de
-l'automate.
+**Ce qu'on ne fait pas.** Pas de RAG génératif avec un modèle de langage
+(appel externe, risque d'hallucination) : l'assistant reste extractif et cite
+ses sources. Pas de prédiction de durée de vie restante (RUL), pas de pilotage
+direct de l'automate.
 
 ---
 
@@ -139,8 +143,16 @@ d'identifiant d'opérateur, pas de donnée nominative.
   l'archive officielle UCI et écrit `data/raw/ai4i2020.csv`.
 - Les données brutes ne sont **pas** commitées (`.gitignore`), pour ne pas
   gonfler le dépôt et pour respecter la séparation code/données.
-- **DVC** est prévu pour versionner les données et les modèles (voir section
-  7). Tant que le volume reste petit, le script de téléchargement fait foi.
+- **DVC** versionne la chaîne données → modèle (`Projet/dvc.yaml`,
+  `dvc.lock`, `params.yaml`) : l'étage `download` lance le script de
+  téléchargement vérifié par SHA-256, l'étage `train` produit
+  `models/model.joblib` et `reports/metrics.json`. `dvc repro` rejoue
+  uniquement ce qui a changé (code, paramètres, données) ; `dvc metrics show`
+  relit les métriques du dernier run. Aucun stockage distant DVC n'est
+  configuré : le cache reste local, et `dvc repro` sait tout reconstruire
+  depuis l'URL UCI.
+- Les modèles entraînés sont hors Git eux aussi : ils se recréent avec
+  `dvc repro` ou `python scripts/train.py`.
 - Un **générateur synthétique** (`predimaint.data.make_synthetic`) reproduit
   les mêmes colonnes et les mêmes mécanismes de panne pour les tests : la CI
   ne dépend pas du réseau ni d'un fichier de 500 Ko.
@@ -169,7 +181,7 @@ d'identifiant d'opérateur, pas de donnée nominative.
 | B2 — métier/simple | Régression logistique sur les capteurs bruts, sans ingénierie | F1 ≈ 0,40–0,55, rappel insuffisant |
 
 Ces deux baselines sont calculées **par le même script** que le modèle final
-(`python -m predimaint.train`), pour que la comparaison soit honnête.
+(`python scripts/train.py`), pour que la comparaison soit honnête.
 
 ### 5.2 Métrique principale
 
@@ -226,12 +238,45 @@ variable ne permet de distinguer ces 45 lignes des 756 autres. Atteindre un
 rappel de 0,85 exige donc de signaler une grande partie des outils très usés,
 ce que fait le seuil bas ; monter plus haut ferait chuter la précision.
 
-**À retenir sur le seuil.** Les probabilités ne sont pas calibrées (la foret
-est rééquilibrée par `class_weight`) : 0,31 est un **point de fonctionnement**
-orienté rappel, pas une probabilité de panne au sens strict. C'est acceptable
-pour une aide à la décision, à condition de le dire ; une calibration
-(Platt/isotone) serait la prochaine étape si l'on voulait afficher un vrai
-risque en pourcentage.
+**À retenir sur le seuil et la calibration.** Les probabilités ne sont pas
+calibrées (la forêt est rééquilibrée par `class_weight`) : 0,31 est un **point
+de fonctionnement** orienté rappel, pas une probabilité de panne au sens
+strict. Le diagnostic de calibration est suivi à chaque entraînement (score de
+Brier dans `reports/metrics.json`) : **0,0088** pour la forêt contre **0,0328**
+pour la prédiction constante de la prévalence. Globalement, la probabilité
+moyenne (0,038) colle à la prévalence du test (0,034), mais les bacs
+intermédiaires surévaluent le risque :
+
+| Intervalle de probabilité | Cycles | Probabilité moyenne | Pannes observées |
+|---|---|---|---|
+| [0,00 ; 0,05) | 1 798 | 0,003 | 0,003 |
+| [0,05 ; 0,10) | 54 | 0,074 | 0,019 |
+| [0,10 ; 0,20) | 54 | 0,138 | 0,056 |
+| [0,20 ; 0,31) | 28 | 0,240 | 0,036 |
+| [0,31 ; 0,50) | 7 | 0,402 | 0,286 |
+| [0,50 ; 0,70) | 9 | 0,630 | 1,000 |
+| [0,70 ; 0,90) | 32 | 0,818 | 0,906 |
+| [0,90 ; 1,00] | 18 | 0,941 | 1,000 |
+
+Dans la zone grise (0,05 à 0,31), la probabilité affichée surestime nettement
+la fréquence observée : un score de 24 % correspond à environ 4 % de pannes
+constatées. Le classement reste bon (PR-AUC 0,869, ROC-AUC 0,971), donc la
+décision à seuil n'est pas affectée. On **assume explicitement** de ne pas
+appliquer de calibration (Platt/isotone) dans cette version : une
+transformation monotone ne change ni le classement ni le F2, mais déplacerait
+le seuil et demanderait de refaire la sélection en validation croisée. Si l'on
+affichait un « vrai risque en pourcentage » à l'utilisateur, ce serait la
+première amélioration à faire.
+
+**Latence mesurée.** Le test de charge `scripts/load_test.py` (100 requêtes
+séquentielles sur `/predict`, plus 5 requêtes d'échauffement, API locale avec
+le modèle réel de 300 arbres) donne le 16/12/2026 : **100 % de HTTP 200**,
+moyenne 54,5 ms, médiane 54,5 ms, **p95 66,8 ms**, p99 82,7 ms, max 87,3 ms.
+Le critère p95 < 150 ms est tenu avec une marge d'un facteur ~2. Détail utile :
+la forêt est entraînée avec `n_jobs=-1`, mais le chargement du modèle force
+`n_jobs=1` pour le service ; sur une requête unitaire, le pool de threads coûte
+plus cher que le calcul (environ 88 ms contre 46 ms par prédiction sur le poste
+de mesure).
 
 **Variables qui portent le signal** : vitesse de rotation (0,20), couple
 (0,19), puissance (0,19), usure (0,13), contrainte usure × couple (0,12).
@@ -243,12 +288,13 @@ Les températures comptent moins, sauf pour HDF.
 
 | Composant exigé | Spécification | Réalisation dans le dépôt |
 |---|---|---|
-| Modèle ML + suivi | Pipeline reproductible, MLflow (params, métriques, artefact), DVC pour les données | `src/predimaint/train.py`, `scripts/download_data.py`, `dvc.yaml` (prévu) |
-| API documentée et sécurisée | FastAPI, `POST /predict`, `GET /health`, validation Pydantic des plages physiques, clé `X-API-Key`, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py` |
-| Interface utilisateur | Streamlit : saisie/chargement d'un relevé, probabilité, niveau d'alerte, variables contributives | `ui/app.py` |
-| Tests | pytest : prétraitement, endpoints, cas d'erreur (manquant, hors bornes) | `tests/` |
-| Conteneurisation | Dockerfile + `docker-compose.yml` multi-services (API + UI) | `Dockerfile`, `docker-compose.yml` |
-| Assistant RAG (optionnel) | Question en langage naturel sur les fiches, réponse sourcée | **hors périmètre phase 1** (section 9) |
+| Modèle ML + suivi | Pipeline reproductible, MLflow (params, métriques, artefact), DVC pour les données | `src/predimaint/train.py`, `dvc.yaml`, `dvc.lock`, `params.yaml`, `scripts/download_data.py`, `scripts/train.py`, `reports/metrics.json`, MLflow (`mlflow.db`, `mlruns/`) |
+| API documentée et sécurisée | FastAPI, `POST /predict`, `GET /health`, `GET /model`, `POST /assistant`, validation Pydantic des plages physiques, clé `X-API-Key`, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py` |
+| Interface utilisateur | Streamlit : saisie d'un relevé, probabilité, niveau d'alerte, variables contributives, mode probable, question à l'assistant maintenance | `ui/app.py` |
+| Tests | pytest : prétraitement, entraînement, endpoints, cas d'erreur (manquant, hors bornes), assistant, sources | `tests/` (47 tests) |
+| Conteneurisation | Dockerfile + `docker-compose.yml` multi-services (API + UI), fiches embarquées dans l'image API | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
+| Assistant RAG (optionnel) | Question en langage naturel sur les fiches, réponse sourcée | **fait** : `src/predimaint/rag.py`, `docs/fiches/` (5 fiches), `POST /assistant`, onglet de l'UI — RAG extractif TF-IDF, sans LLM |
+| Test de charge | 100 requêtes séquentielles, 100 % HTTP 200, p95 < 150 ms | `scripts/load_test.py`, job `test-de-charge` de la CI |
 
 ### 6.1 Contrat de l'API
 
@@ -279,13 +325,53 @@ Réponse :
   "threshold": 0.31,
   "alert_level": "low",
   "prediction": 0,
+  "likely_mode": null,
   "top_factors": [
     {"feature": "tool_wear_min", "value": 0.0, "contribution": 0.318},
-    {"feature": "wear_torque", "value": 0.0, "contribution": 0.258}
+    {"feature": "wear_torque", "value": 0.0, "contribution": 0.258},
+    {"feature": "power_w", "value": 6951.591, "contribution": 0.161}
   ],
   "model_version": "0.1.0"
 }
 ```
+
+`likely_mode` est une piste de diagnostic déduite des seuils constructeur
+(TWF si usure ≥ 200 min, HDF si écart thermique < 8,6 K et vitesse < 1 380
+tr/min, PWF si puissance hors [3 500 ; 9 000] W, OSF si usure × couple > 11 000,
+sinon `null`). Ce **n'est pas** une sortie du modèle : c'est une règle
+physique qui sert à orienter l'assistant documentaire. Sur l'exemple ci-dessus
+avec 240 min d'usure, le score reste bas (0,055, alerte `low`) mais
+`likely_mode` vaut `TWF`.
+
+`POST /assistant` (en-tête `X-API-Key` obligatoire) :
+
+```json
+{"question": "Comment vérifier la dissipation thermique ?", "failure_mode": "HDF"}
+```
+
+Réponse (extrait réel, tronqué) :
+
+```json
+{
+  "answer": "[HDF · Procédure d'intervention] 1. Réduire la charge ...\n\nSource : hdf-dissipation-thermique.md > Procédure d'intervention",
+  "sources": [
+    {
+      "document": "hdf-dissipation-thermique.md",
+      "section": "Procédure d'intervention",
+      "mode": "HDF",
+      "extrait": "1. Réduire la charge et maintenir la ventilation de post-refroidissement. ...",
+      "score": 0.093
+    }
+  ],
+  "mode": "HDF"
+}
+```
+
+`failure_mode` est facultatif : s'il est fourni, la recherche se limite à la
+fiche de ce mode. Si aucun mot de la question n'existe dans le corpus, la
+réponse le dit (`sources: []`) plutôt que d'inventer un extrait. `GET /model`
+expose enfin le seuil, les métriques, la date d'entraînement et la liste des
+variables.
 
 **Plages validées par Pydantic** (valeurs physiques plausibles, pas les
 bornes exactes du constructeur) :
@@ -308,6 +394,7 @@ même, pour que `/health` reste observable).
 |---|---|---|
 | `PREDIMAINT_API_KEY` | clé attendue dans `X-API-Key` | **obligatoire** |
 | `PREDIMAINT_MODEL_PATH` | chemin de l'artefact | `models/model.joblib` |
+| `PREDIMAINT_DOCS_DIR` | dossier des fiches de maintenance de l'assistant | `docs/fiches` |
 | `PREDIMAINT_LOG_LEVEL` | niveau de journalisation | `INFO` |
 
 Le `.env` est ignoré par Git et par `.dockerignore`.
@@ -322,14 +409,17 @@ Le `.env` est ignoré par Git et par `.dockerignore`.
 flowchart LR
     A[Capteurs / CSV AI4I] --> B[scripts/download_data.py]
     B --> C[(data/raw - DVC)]
-    C --> D[train.py - prétraitement + features]
+    C --> D[scripts/train.py - features + Random Forest]
     D --> E[MLflow - params, métriques, modèle]
     D --> F[(models/model.joblib)]
+    D --> M[reports/metrics.json]
     F --> G[API FastAPI]
+    S[(docs/fiches - 5 fiches)] --> Q[Assistant TF-IDF]
+    Q --> G
     G --> H[UI Streamlit]
     G --> I[Responsable maintenance]
     H --> I
-    J[GitHub Actions] --> K[pytest + ruff + build Docker]
+    J[GitHub Actions] --> K[ruff + pytest + build Docker + test de charge]
     E --> L[Registre / comparaison de runs]
 ```
 
@@ -345,7 +435,8 @@ flowchart LR
 | **Clé `X-API-Key`** | accès restreint | simple, suffisant pour un service interne | OAuth2 complet : surdimensionné ici |
 | **Streamlit** | interface métier | formulaire et résultats en quelques lignes, pas de front à maintenir | React : coût de développement injustifié |
 | **Docker + compose** | déploiement reproductible | même image partout, deux services déclarés | installation manuelle : dépend de la machine |
-| **GitHub Actions** | non-régression | tests et build à chaque push | tests seulement en local : pas de garantie |
+| **Assistant TF-IDF extractif** | retrouver la procédure adaptée au mode de panne | 100 % local, aucune clé ni appel externe, réponse toujours sourcée, testable hors ligne | LLM génératif : dépendance externe, hallucination possible, corpus fictif à ne pas réécrire |
+| **GitHub Actions** | non-régression | ruff, tests, build, fumée `/health` et test de charge à chaque push | tests seulement en local : pas de garantie |
 
 ### 7.3 Topologie de déploiement
 
@@ -356,18 +447,21 @@ Deux conteneurs sur la même machine :
   (pas d'accès direct au modèle).
 
 L'API ne contient **pas** le code d'entraînement ni MLflow : l'image de
-service reste légère. L'interface a **sa propre image** (Streamlit + requests,
-sans scikit-learn) : mélanger les deux forcerait une résolution de dépendances
-inutile, et Streamlit tire pyarrow qui exige NumPy ≥ 2, alors que la pile
-scikit-learn/pandas de l'API est figée sur NumPy 1.26. L'entraînement se fait
-sur le poste ou en CI, et le modèle est copié dans le volume `models/`.
+service reste légère. Elle embarque en revanche `src/`, `ui/` et les cinq
+fiches Markdown de `docs/fiches/` (l'assistant les indexe au démarrage, sans
+volume supplémentaire à monter). L'interface a **sa propre image** (Streamlit +
+requests, sans scikit-learn) : mélanger les deux forcerait une résolution de
+dépendances inutile, et Streamlit tire pyarrow qui exige NumPy ≥ 2, alors que
+la pile scikit-learn/pandas de l'API est figée sur NumPy 1.26. L'entraînement
+se fait sur le poste ou en CI, et le modèle est copié dans le volume
+`models/`.
 
 ### 7.4 Sécurité et données
 
 - La clé API vient de l'environnement, jamais du code.
 - Le modèle est monté en lecture seule (`:ro`).
-- Aucune donnée personnelle, aucun appel à une API externe pour les
-  prédictions.
+- Aucune donnée personnelle, aucun appel à une API externe : ni pour les
+  prédictions, ni pour l'assistant documentaire (recherche TF-IDF locale).
 - Les journaux applicatifs ne contiennent que des identifiants de requête et
   des mesures physiques.
 
@@ -432,8 +526,12 @@ Pydantic, et à terme signature des messages capteurs.
   l'automate programmable et ne déclenche aucun arrêt d'urgence.
 - **Pas de RUL.** On prédit une probabilité de panne sur le cycle courant,
   pas une durée de vie restante en heures.
-- **Pas de RAG en phase 1.** L'assistant documentaire est une extension
-  (+2 bonus) : il nécessitera un corpus de fiches et un mécanisme de citation.
+- **Assistant extractif, pas génératif.** L'assistant documentaire retrouve
+  des passages par TF-IDF et les cite ; il ne rédige pas de réponse libre et
+  n'utilise aucun modèle de langage. Une question reformulée avec d'autres
+  mots que ceux des fiches peut donc ne rien retourner. Les cinq fiches sont
+  des documents pédagogiques fictifs écrits pour le projet : elles ne
+  remplacent pas la documentation du constructeur.
 - **Représentativité.** AI4I est synthétique ; les résultats ne se transposent
   pas tels quels à un parc réel.
 - **Pas d'historique par machine.** Chaque ligne est un cycle indépendant ;
@@ -443,7 +541,14 @@ Pydantic, et à terme signature des messages capteurs.
 - **Sécurité de niveau projet.** La clé API protège l'accès, mais il n'y a ni
   TLS, ni gestion d'identités, ni rate limiting dans cette version.
 - **Probabilités non calibrées.** Le score sert de rang de risque, pas de
-  probabilité exacte ; le seuil de 0,31 est un point de fonctionnement.
+  probabilité exacte ; le seuil de 0,31 est un point de fonctionnement. Le
+  diagnostic est mesuré (section 5.4, score de Brier 0,0088) et la calibration
+  Platt/isotone est la première amélioration à envisager si l'on veut afficher
+  un vrai pourcentage de risque.
+- **DVC local seulement.** `dvc.yaml` et `dvc.lock` versionnent la chaîne,
+  mais aucun stockage distant (S3, SSH) n'est configuré : le cache reste sur
+  le poste et la CI ne rejoue pas le pipeline DVC (elle entraîne un petit
+  modèle synthétique pour le test de charge).
 - **Pas de haute disponibilité.** Un seul conteneur API ; une panne du
   service interrompt les prédictions (les règles de seuils restent locales).
 
@@ -453,13 +558,14 @@ Pydantic, et à terme signature des messages capteurs.
 
 | Jalon | Contenu | État |
 |---|---|---|
-| J1 — Cadrage | sections 1 à 5, choix du jeu de données | **fait** (ce document) |
-| J2 — Socle | dépôt, structure, téléchargement des données, générateur de test | **fait** |
-| J3 — Modèle | entraînement RF + baselines, métriques, MLflow | **fait** (première mesure) |
-| J4 — Service | API FastAPI, validation, clé, tests, Docker | **fait** (squelette exécutable) |
-| J5 — Interface | Streamlit : saisie, score, facteurs | **fait** (première version) |
-| J6 — CI et durcissement | GitHub Actions, ruff, build, tests de charge | **fait localement** (ruff, pytest, `docker compose`), à confirmer sur Actions |
-| J7 — RAG (option) | corpus de fiches, recherche, citations | **hors périmètre phase 1** |
+| J1 — Cadrage | sections 1 à 5, choix du jeu de données | **fait** |
+| J2 — Socle | dépôt, structure, téléchargement des données, générateur de test, DVC | **fait** (`dvc repro` rejoue download → train) |
+| J3 — Modèle | entraînement RF + baselines, métriques, MLflow, diagnostic de calibration | **fait** (seuil 0,31 ; F2 0,858 ; rappel 0,853 ; Brier 0,0088) |
+| J4 — Service | API FastAPI, validation, clé, tests, Docker | **fait** (47 tests, `docker compose` validé) |
+| J5 — Interface | Streamlit : saisie, score, facteurs, mode probable, assistant | **fait** |
+| J6 — CI et durcissement | GitHub Actions : ruff, pytest, build Docker, fumée `/health`, test de charge | **fait** (`Projet — CI` vert ; p95 mesuré 66,8 ms) |
+| J7 — RAG (option) | corpus de fiches, recherche, citations | **fait** : 5 fiches, assistant TF-IDF extractif, `POST /assistant`, section dans l'UI, 18 tests dédiés |
+| J8 — Documentation | étude finalisée, README, fiches, commentaires | **fait** |
 
 ---
 
@@ -468,20 +574,33 @@ Pydantic, et à terme signature des messages capteurs.
 ### 11.1 Commandes de référence
 
 ```bash
-# données
+# installation (paquet + outils de dev, dont DVC)
+pip install -r requirements-dev.txt
+pip install -e .
+
+# données seules
 python scripts/download_data.py
 
-# entraînement (MLflow local dans mlruns/)
-python -m predimaint.train --data data/raw/ai4i2020.csv
+# chaîne complète données -> modèle -> métriques (DVC)
+dvc repro
+dvc metrics show
+
+# entraînement seul (écrit models/model.joblib et journalise dans MLflow)
+python scripts/train.py --data data/raw/ai4i2020.csv
 
 # API
-uvicorn predimaint.api:app --reload --port 8000
+set PREDIMAINT_API_KEY=changez-moi        # PowerShell : $env:PREDIMAINT_API_KEY="changez-moi"
+uvicorn predimaint.api:app --port 8000
 
 # interface
 streamlit run ui/app.py
 
-# tests
+# test de charge (API démarrée)
+python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
+
+# tests et style
 pytest -q
+ruff check src ui tests scripts
 
 # conteneurs
 docker compose up --build
@@ -492,7 +611,15 @@ docker compose up --build
 - **F2** : moyenne harmonique pondérée, rappel compté double.
 - **Rappel** : proportion de vraies pannes détectées.
 - **PR-AUC** : aire sous la courbe précision-rappel, adaptée au déséquilibre.
+- **Score de Brier** : erreur quadratique moyenne entre probabilité prédite et
+  issue observée ; plus il est bas, mieux les probabilités sont calibrées.
+- **Calibration (Platt/isotone)** : transformation des scores pour qu'une
+  probabilité affichée corresponde à une fréquence observée.
 - **RUL** : Remaining Useful Life, durée de vie restante (hors périmètre).
 - **RAG** : Retrieval-Augmented Generation, recherche documentaire augmentée.
+  Ici la partie génération est remplacée par une citation extractive : on
+  parle de RAG extractif.
+- **TF-IDF** : pondération des mots par leur fréquence dans un passage et leur
+  rareté dans le corpus ; base de la recherche de l'assistant.
 - **Dérive** : décalage entre les données de production et celles
   d'entraînement.
