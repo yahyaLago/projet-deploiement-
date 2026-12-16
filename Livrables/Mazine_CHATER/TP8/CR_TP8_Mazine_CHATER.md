@@ -30,7 +30,7 @@ qwen2.5-coder:7b        dae161e27b0e    4.7 GB    4 months ago
 Dernière ligne de `python -m pytest` après avoir écrit le code et les tests du TP8 :
 
 ```
-40 passed in 2.90s
+40 passed in 1.37s
 ```
 
 (Le kit de départ n'étant pas disponible, il n'y avait pas de tests fournis à
@@ -281,7 +281,18 @@ devient gênante en production.
 
 Branche, commits, lien de la pull request, état de la CI (verte ?) :
 
-@@RENDU_GIT@@
+Branche : `main` (push direct ; les TP8 de Yahya et Wenn sont passés par des
+branches et des pull requests, mais Mazine n'a pas les droits de fusion sur le
+dépôt, donc le TP8 est poussé directement sur `main`, comme les TP précédents).
+
+Commit : `d2f6680` — « TP8 : LLM local, recherche par le sens, ADR 007 et compte
+rendu » (41 fichiers, 2083 lignes ; le présent paragraphe est complété par le
+commit suivant).
+
+CI : **verte**. Le workflow `ci` du commit `d2f6680` a réussi, avec le nouveau
+job `tp8` (installation, `ruff check maintai tests scripts`, `pytest` hors ligne
+sans Ollama) en succès, en plus des jobs `test` et `image` du TP7 :
+<https://github.com/yahyaLago/projet-deploiement-/actions/runs/49757871408>
 
 ## 7. Ce qui reste flou
 
