@@ -1,0 +1,15 @@
+{"question": "Que faire si la vibration dépasse 11 mm/s ?", "source": "procedure_vibration.md"}
+{"question": "Le moteur de la presse est brûlant, faut-il l'arrêter ?", "source": "procedure_surchauffe.md"}
+{"question": "Tous les combien faut-il vidanger l'huile de la presse hydraulique ?", "source": "notice_presse_hydraulique.md"}
+{"question": "Pourquoi la presse 3 est-elle tombée en panne en 2024 ?", "source": "rapport_incident_2024_03.md"}
+{"question": "Quelle pression doit-on avoir aux prises d'air de l'atelier ?", "source": "reseau_air_comprime.md"}
+{"question": "Où faut-il jeter les chiffons pleins d'huile ?", "source": "consignes_dechets_huiles.md"}
+{"question": "Quand a-t-on changé la courroie du compresseur C1 ?", "source": "registre_maintenance_2026.md"}
+{"question": "À partir de quelle température faut-il arrêter une machine ?", "source": "procedure_surchauffe.md"}
+{"question": "Que faire en cas de fuite d'huile sous pression ?", "source": "procedure_fuite_hydraulique.md"}
+{"question": "Tous les combien de temps graisser les roulements du moteur de la presse 3 ?", "source": "procedure_graissage.md"}
+{"question": "À partir de quel niveau sonore la protection auditive est-elle obligatoire ?", "source": "procedure_bruit_anormal.md"}
+{"question": "Comment réarmer le bouton d'arrêt d'urgence ?", "source": "procedure_arret_urgence.md"}
+{"question": "Que faire si le courant du moteur dépasse 125 % du nominal ?", "source": "procedure_surcharge.md"}
+{"question": "Quelle est la vitesse maximale du convoyeur à bande ?", "source": "notice_convoyeur.md"}
+{"question": "Tous les combien d'heures faut-il vidanger le compresseur C1 ?", "source": "notice_compresseur.md"}

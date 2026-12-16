@@ -1,0 +1,107 @@
+{
+  "total": 5,
+  "valides_sans_schema": 0,
+  "valides_avec_schema": 5,
+  "resultats": [
+    {
+      "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+      "sans_schema": {
+        "valide": false,
+        "erreur": "Invalid JSON: expected value at line 1 column 1",
+        "brut": "```json\n{\n  \"machine\": \"la presse 3\",\n  \"symptome\": \"chauffe, 85 °C, et vibre fort depuis ce matin\",\n  \"urgence\": 3,\n  \"temperature_c\": 85\n}\n```",
+        "secondes": 4.6
+      },
+      "avec_schema": {
+        "valide": true,
+        "incident": {
+          "machine": "la presse 3",
+          "symptome": "vibration",
+          "urgence": 3,
+          "temperature_c": 85.0
+        },
+        "brut": "{\n  \"machine\": \"la presse 3\",\n  \"symptome\": \"vibration\",\n  \"urgence\": 3,\n  \"temperature_c\": 85\n}",
+        "secondes": 3.9
+      }
+    },
+    {
+      "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement",
+      "sans_schema": {
+        "valide": false,
+        "erreur": "Invalid JSON: expected value at line 1 column 1",
+        "brut": "```json\n{\n  \"machine\": \"Pompe P7\",\n  \"symptom\": \"chaude\",\n  \"urgency\": 2,\n  \"temperature_c\": 62\n}\n```",
+        "secondes": 3.5
+      },
+      "avec_schema": {
+        "valide": true,
+        "incident": {
+          "machine": "Pompe P7",
+          "symptome": "autre",
+          "urgence": 2,
+          "temperature_c": 62.0
+        },
+        "brut": "{\n  \"machine\": \"Pompe P7\",\n  \"symptome\": \"autre\",\n  \"urgence\": 2,\n  \"temperature_c\": 62\n}",
+        "secondes": 3.8
+      }
+    },
+    {
+      "message": "fuite d'huile sous la presse hydraulique, ça coule au sol près du flexible",
+      "sans_schema": {
+        "valide": false,
+        "erreur": "Invalid JSON: expected value at line 1 column 1",
+        "brut": "```json\n{\n  \"machine\": \"Presse hydraulique\",\n  \"symptom\": \"fuite d'huile\",\n  \"urgence\": 2,\n  \"temperature_c\": null\n}\n```",
+        "secondes": 3.6
+      },
+      "avec_schema": {
+        "valide": true,
+        "incident": {
+          "machine": "Presse hydraulique",
+          "symptome": "fuite",
+          "urgence": 2,
+          "temperature_c": null
+        },
+        "brut": "{\n  \"machine\": \"Presse hydraulique\",\n  \"symptome\": \"fuite\",\n  \"urgence\": 2,\n  \"temperature_c\": null\n}",
+        "secondes": 3.7
+      }
+    },
+    {
+      "message": "le convoyeur C2 fait un bruit bizarre et siffle quand il démarre",
+      "sans_schema": {
+        "valide": false,
+        "erreur": "Invalid JSON: expected value at line 1 column 1",
+        "brut": "```json\n{\n  \"machine\": \"C2\",\n  \"symptom\": \"bruit bizarre et sifflement\",\n  \"urgency\": 2,\n  \"temperature_c\": null\n}\n```",
+        "secondes": 3.5
+      },
+      "avec_schema": {
+        "valide": true,
+        "incident": {
+          "machine": "C2",
+          "symptome": "bruit",
+          "urgence": 2,
+          "temperature_c": null
+        },
+        "brut": "{\n  \"machine\": \"C2\",\n  \"symptome\": \"bruit\", \"urgence\": 2, \"temperature_c\": null\n}",
+        "secondes": 3.8
+      }
+    },
+    {
+      "message": "urgence : le moteur du compresseur C1 est à l'arrêt, le disjoncteur a sauté",
+      "sans_schema": {
+        "valide": false,
+        "erreur": "Invalid JSON: expected value at line 1 column 1",
+        "brut": "```json\n{\n  \"machine\": \"Compresseur C1\",\n  \"symptom\": \"Moteur arrêté\",\n  \"urgence\": 3,\n  \"temperature_c\": null\n}\n```",
+        "secondes": 3.6
+      },
+      "avec_schema": {
+        "valide": true,
+        "incident": {
+          "machine": "Compresseur C1",
+          "symptome": "vibration",
+          "urgence": 3,
+          "temperature_c": null
+        },
+        "brut": "{\n  \"machine\": \"Compresseur C1\",\n  \"symptome\": \"vibration\",\n  \"urgence\": 3,\n  \"temperature_c\": null\n}",
+        "secondes": 3.7
+      }
+    }
+  ]
+}

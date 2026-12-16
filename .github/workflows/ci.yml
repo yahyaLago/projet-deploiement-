@@ -92,3 +92,27 @@ jobs:
           docker tag maintai:ci "$IMAGE"
           docker push "$IMAGE"
           echo "Image publiée : $IMAGE"
+
+  # TP8 : les tests remplacent Ollama par un faux LLM et un faux embedder.
+  # Aucun serveur n'est nécessaire sur la machine de GitHub.
+  tp8:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Livrables/Mazine_CHATER/TP8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: Livrables/Mazine_CHATER/TP8/requirements.txt
+
+      - name: Installer les bibliothèques du TP8
+        run: pip install -r requirements.txt
+
+      - name: Vérifier le style (TP8)
+        run: ruff check maintai tests scripts
+
+      - name: Lancer les tests du TP8 (hors ligne, sans Ollama)
+        run: pytest
