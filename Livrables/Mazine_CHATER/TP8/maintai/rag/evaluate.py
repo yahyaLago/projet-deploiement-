@@ -1,73 +1,47 @@
-"""Évalue la recherche par le sens : hit@k sur les questions de référence.
+"""Mesurer la recherche : hit@k sur le jeu de questions de test (rag_eval/questions.jsonl).
 
-Pour chaque question de `rag_eval/questions.jsonl`, on cherche les k morceaux
-les plus proches et on regarde si le document attendu est parmi eux.
+Un « hit » : parmi les k morceaux trouvés, l'un vient du bon document ET contient la réponse attendue.
 
-Usage :
-    python -m maintai.rag.evaluate          (hit@3)
-    python -m maintai.rag.evaluate -k 1     (hit@1)
+Usage : python -m maintai.rag.evaluate           (avec l'index construit par python -m maintai.rag.index)
+        python -m maintai.rag.evaluate -k 1
 """
-
-from __future__ import annotations
-
 import argparse
 import json
 import sys
 from pathlib import Path
 
-from maintai.config import get_settings
+from maintai.config import ROOT, get_settings
 from maintai.rag.index import Embedder, Index, chercher, ollama_embed
 
-
-def charger_questions(chemin: Path) -> list[dict]:
-    """Lit les questions de référence (une par ligne, champs question et source)."""
-    with chemin.open(encoding="utf-8") as fichier:
-        questions = [json.loads(ligne) for ligne in fichier if ligne.strip()]
-    if not questions:
-        raise ValueError(f"Aucune question dans {chemin}")
-    for numero, question in enumerate(questions, start=1):
-        if "question" not in question or "source" not in question:
-            raise ValueError(f"Question {numero} incomplète dans {chemin} : {question}")
-    return questions
+QUESTIONS = ROOT / "rag_eval" / "questions.jsonl"
 
 
-def evaluer(
-    questions: list[dict], index: Index, embed: Embedder, k: int = 3
-) -> dict[str, object]:
-    """Rend le taux de réussite hit@k et la liste des questions ratées."""
-    trouvees = 0
-    ratees: list[str] = []
-    for question in questions:
-        resultats = chercher(question["question"], index, embed, k)
-        sources = [resultat["source"] for resultat in resultats]
-        if question["source"] in sources:
-            trouvees += 1
-        else:
-            ratees.append(question["question"])
-    total = len(questions)
-    return {
-        "hit": trouvees / total,
-        "trouvees": trouvees,
-        "total": total,
-        "ratees": ratees,
-    }
+def charger_questions(chemin: Path = QUESTIONS) -> list[dict]:
+    with chemin.open(encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def est_trouve(question: dict, resultats: list[dict]) -> bool:
+    """Le bon passage est-il parmi les résultats ?"""
+    attendu = question["attendu"].lower()
+    return any(r["source"] == question["source"] and attendu in r["texte"].lower() for r in resultats)
+
+
+def hit_at_k(questions: list[dict], index: Index, embed: Embedder, k: int = 3) -> tuple[float, list[str]]:
+    """La part des questions dont le bon passage est parmi les k premiers, et la liste des ratées."""
+    ratees = [q["question"] for q in questions if not est_trouve(q, chercher(q["question"], index, embed, k))]
+    return 1 - len(ratees) / len(questions), ratees
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m maintai.rag.evaluate")
-    parser.add_argument("-k", type=int, default=3, help="nombre de morceaux rendus par question")
-    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
-    settings = get_settings()
-
-    questions = charger_questions(settings.eval_dir / "questions.jsonl")
-    index = Index.charger(settings.index_dir)
-    resultat = evaluer(questions, index, ollama_embed, args.k)
-    print(
-        f"hit@{args.k} = {resultat['hit']:.2f} "
-        f"({resultat['trouvees']}/{resultat['total']} questions)"
-    )
-    for question_ratee in resultat["ratees"]:
-        print(f"  ratée : {question_ratee}")
+    p = argparse.ArgumentParser(prog="python -m maintai.rag.evaluate")
+    p.add_argument("-k", type=int, default=3)
+    args = p.parse_args(sys.argv[1:] if argv is None else argv)
+    questions = charger_questions()
+    score, ratees = hit_at_k(questions, Index.charger(get_settings().index_dir), ollama_embed, args.k)
+    print(f"hit@{args.k} = {score:.2f} ({len(questions) - len(ratees)}/{len(questions)} questions)")
+    for q in ratees:
+        print(f"  ratée : {q}")
     return 0
 
 

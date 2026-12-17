@@ -1,0 +1,189 @@
+=== Exercice 1 : les 5 messages avec schéma ===
+ 18.5 s  {"machine": "la presse 3", "symptome": "vibration", "urgence": 3, "temperature_c": 85.0}
+  3.6 s  {"machine": "Compresseur C2", "symptome": "bruit", "urgence": 1, "temperature_c": null}
+  3.5 s  {"machine": "T1", "symptome": "fuite", "urgence": 2, "temperature_c": null}
+  3.8 s  {"machine": "Convoyeur 4", "symptome": "arret", "urgence": 3, "temperature_c": null}
+  4.1 s  {"machine": "Pompe P7", "symptome": "autre", "urgence": 2, "temperature_c": 62.0}
+
+=== Exercice 2 : les 5 messages sans schéma ===
+  3.5 s  brut='```json\n{\n  "machine": "la presse 3",\n  "symptome": "chauffe, 85 °C, et vibre fort depuis ce matin",\n  "urgence": 3,\n  "temperature_c": 85\n}\n```'  valide_apres_nettoyage=False
+  3.5 s  brut='```json\n{\n  "machine": "Compresseur C2",\n  "symptom": "bruit métallique au démarrage",\n  "urgency": 1,\n  "temperature_c": null\n}\n```'  valide_apres_nettoyage=False
+  3.6 s  brut='```json\n{\n  "machine": "T1",\n  "symptom": "fuite d\'huile",\n  "urgency": 2,\n  "temperature_c": null\n}\n```'  valide_apres_nettoyage=False
+  3.4 s  brut='```json\n{\n  "machine": "Convoyeur 4",\n  "symptom": "Arrêt complet",\n  "urgency": 3,\n  "temperature_c": null\n}\n```'  valide_apres_nettoyage=False
+  3.4 s  brut='```json\n{\n  "machine": "Pompe P7",\n  "symptom": "chaude",\n  "urgency": 2,\n  "temperature_c": 62\n}\n```'  valide_apres_nettoyage=False
+
+=== Exercice 2 : extraire_incident sans schéma, premier message ===
+{'valide': False, 'erreur': "Le LLM n'a pas produit de JSON valide", 'secondes': 7.1}
+
+=== Exercice 3 : température 0 puis 1 (5 appels chacun) ===
+T=0   4.1 s  {
+  "machine": "la presse 3",
+  "symptome": "vibration",
+  "urgence": 3,
+  "temperature_c": 85
+}
+T=0   3.7 s  {
+  "machine": "la presse 3",
+  "symptome": "vibration",
+  "urgence": 3,
+  "temperature_c": 85
+}
+T=0   3.9 s  {
+  "machine": "la presse 3",
+  "symptome": "vibration",
+  "urgence": 3,
+  "temperature_c": 85
+}
+T=0   3.8 s  {
+  "machine": "la presse 3",
+  "symptome": "vibration",
+  "urgence": 3,
+  "temperature_c": 85
+}
+T=0   3.7 s  {
+  "machine": "la presse 3",
+  "symptome": "vibration",
+  "urgence": 3,
+  "temperature_c": 85
+}
+T=1   3.8 s  {
+  "machine": "la presse 3",
+  "symptome": "autre",
+  "urgence": 3,
+  "temperature_c": 85
+}
+T=1   3.5 s  {
+  "machine": "machine",
+  "symptome": "vibration",
+  "urgence": 2,
+  "temperature_c": 85
+}
+T=1   3.8 s  {
+  "machine": "pression 3",
+  "symptome": "surchauffe",
+  "urgence": 2,
+  "temperature_c": 85
+}
+T=1   3.8 s  {
+  "machine": "chauffage",
+  "symptome": "vibration",
+  "urgence": 3,
+  "temperature_c": 85
+}
+T=1   4.2 s  {
+  "machine": "Presse 3",
+  "symptome": "vibration",
+  "urgence": 3,
+  "temperature_c": 85
+}
+
+=== Exercice 4 : symptomes en liste ===
+--- min_length_1 ---
+python : Traceback (most recent call last):
+Au caractère Ligne:1 : 177
++ ... NG="utf-8"; python exos/mesurer_sprint1.py > reports_sprint1.log 2>&1 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Traceback (most recent call last)::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_transports\default.py", line 
+101, in map_httpcore_exceptions
+    yield
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_transports\default.py", line 
+250, in handle_request
+    resp = self._pool.handle_request(req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_sync\connection_pool.py", 
+line 256, in handle_request
+    raise exc from None
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_sync\connection_pool.py", 
+line 236, in handle_request
+    response = connection.handle_request(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_sync\connection.py", line 
+103, in handle_request
+    return self._connection.handle_request(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_sync\http11.py", line 136, 
+in handle_request
+    raise exc
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_sync\http11.py", line 106, 
+in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_sync\http11.py", line 177, 
+in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_sync\http11.py", line 217, 
+in _receive_event
+    data = self._network_stream.read(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_backends\sync.py", line 
+126, in read
+    with map_exceptions(exc_map):
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\contextlib.py", line 158, in __exit__
+    self.gen.throw(value)
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpcore\_exceptions.py", line 14, in 
+map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: timed out
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File 
+"C:\Users\mazin\AppData\Local\Temp\opencode\projet-deploiement\Livrables\Mazine_CHATER\TP8\exos\mesurer_sprint1.py", 
+line 199, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File 
+"C:\Users\mazin\AppData\Local\Temp\opencode\projet-deploiement\Livrables\Mazine_CHATER\TP8\exos\mesurer_sprint1.py", 
+line 174, in main
+    incident, bruts, duree = extraire_multi(message, modele)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File 
+"C:\Users\mazin\AppData\Local\Temp\opencode\projet-deploiement\Livrables\Mazine_CHATER\TP8\exos\mesurer_sprint1.py", 
+line 60, in extraire_multi
+    brut = ollama(consigne, schema=modele.model_json_schema())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Temp\opencode\projet-deploiement\Livrables\Mazine_CHATER\TP8\maintai\llm.py", 
+line 40, in ollama
+    r = httpx.post(f"{s.llm_url}/api/chat", json=corps, timeout=300)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_api.py", line 304, in post
+    return request(
+           ^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_api.py", line 109, in request
+    return client.request(
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_client.py", line 825, in 
+request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_client.py", line 914, in send
+    response = self._send_handling_auth(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_client.py", line 942, in 
+_send_handling_auth
+    response = self._send_handling_redirects(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_client.py", line 979, in 
+_send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_client.py", line 1014, in 
+_send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_transports\default.py", line 
+249, in handle_request
+    with map_httpcore_exceptions():
+         ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\contextlib.py", line 158, in __exit__
+    self.gen.throw(value)
+  File "C:\Users\mazin\AppData\Local\Programs\Python\Python312\Lib\site-packages\httpx\_transports\default.py", line 
+118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: timed out

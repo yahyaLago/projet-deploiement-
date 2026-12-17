@@ -1,179 +1,207 @@
-# MaintAI — TP8 : un LLM local et la recherche par le sens
+# MaintAI
 
-Le TP8 ajoute deux briques à MaintAI, sans rien changer au modèle de panne du TP7 :
+Application de prédiction de panne à partir de relevés de capteurs, construite pas à pas pendant le cours « Développement et déploiement d'applications intelligentes ».
 
-- **Sprint 1 — un LLM dans MaintAI** (`maintai/llm.py`) : un message libre d'un
-  technicien est transformé en un formulaire `Incident` vérifié par Pydantic
-  (`machine`, `symptome`, `urgence`, `temperature_c`). Le LLM local
-  (`qwen2.5:1.5b`, servi par Ollama) remplit le formulaire ; le schéma JSON
-  imposé par Ollama garantit la forme, et `extraire_incident` renvoie l'erreur
-  une seule fois avant d'abandonner.
-- **Sprint 2 — chercher par le sens** (`maintai/rag/`) : les 17 documents de
-  `corpus/` sont découpés en morceaux, chaque morceau reçoit un vecteur du
-  modèle d'embedding local (`qwen3-embedding:0.6b`), et une question retrouve
-  les morceaux les plus proches par similarité cosinus. `rag_eval/` mesure
-  hit@1 et hit@3 sur 15 questions de référence ; l'ADR 007 fixe la taille des
-  morceaux.
-
-Le LLM et l'embedder sont appelés par HTTP sur `http://localhost:11434`. Dans
-les tests, ils sont remplacés par un faux LLM et un faux embedder : **aucun test
-n'a besoin d'Ollama ni de réseau**.
-
-## Prérequis
-
-- Python 3.11 ou plus récent.
-- [Ollama](https://ollama.com/) installé et démarré, avec les deux modèles :
-
-```bash
-ollama pull qwen2.5:1.5b
-ollama pull qwen3-embedding:0.6b
-```
+Les données fournies sont synthétiques : `python -m maintai.dataset` les génère. Elles se remplacent par des données réelles qui gardent les mêmes colonnes.
 
 ## Installation
 
 ```bash
-cd Livrables/Mazine_CHATER/TP8
 python -m venv .venv
-.venv\Scripts\Activate.ps1        # Linux/macOS : source .venv/bin/activate
+# Windows (PowerShell) :
+.venv\Scripts\Activate.ps1
+# Linux / macOS :
+source .venv/bin/activate
+
 pip install -r requirements.txt
 ```
 
-## Utilisation
-
-### Sprint 1 : message d'un technicien → incident vérifié
+## Données et entraînement
 
 ```bash
-python -m maintai.llm "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin"
+python -m maintai.dataset      # écrit data/sensors.csv
+python -m maintai.train        # écrit models/model.joblib, model_info.json, metrics.json
+pytest                          # lance tous les tests
 ```
 
-Exemple de sortie obtenue :
-
-```json
-{"machine": "la presse 3", "symptome": "vibration", "urgence": 3, "temperature_c": 85.0}
-```
-
-Pour mesurer les 5 messages de `messages.txt` avec et sans schéma imposé :
+## Lancer l'API
 
 ```bash
-python -m scripts.mesure_llm          # écrit reports/sprint1.json
+uvicorn maintai.api.main:app --reload
 ```
 
-« Sans schéma » ne veut pas dire sans JSON : on demande le JSON dans la
-consigne mais on n'impose pas `format`. « Avec schéma » passe
-`Incident.model_json_schema()` à Ollama (`ollama_incident`).
+Documentation interactive : http://localhost:8000/docs
 
-### Sprint 2 : index et recherche par le sens
+## Clé API et client web
 
 ```bash
-# Construire l'index par défaut (150 mots, chevauchement 30) -> index/
-python -m maintai.rag.index
+cp .env.example .env            # puis changez MAINTAI_API_KEY
+uvicorn maintai.api.main:app --reload --env-file .env
+python -m http.server 5500 -d web   # dans un second terminal
+```
 
-# Poser une question à l'index existant
-python -m maintai.rag.index --question "Que faire si la vibration dépasse 11 mm/s ?"
+Ouvrez http://localhost:5500 et saisissez la clé définie dans `.env`.
 
-# Évaluer hit@3 puis hit@1 sur les 15 questions de rag_eval/
-python -m maintai.rag.evaluate
+## Interface Streamlit (TP3)
+
+```bash
+uvicorn maintai.api.main:app --reload --env-file .env   # terminal 1
+python -m streamlit run ui/app.py                        # terminal 2
+```
+
+Ouvrez http://localhost:8501, saisissez l'URL de l'API et la clé dans la barre latérale.
+Onglet « Données » : le jeu de données ; onglet « Prédiction » : un relevé envoyé à l'API.
+
+## Installer MaintAI comme un package (TP4)
+
+```bash
+pip install -r requirements.txt   # versions figées, celles du modèle
+pip install -e .                  # installe maintai en mode éditable
+maintai-predict 72 6 85 15000     # la commande déclarée dans pyproject.toml
+streamlit run ui/app.py           # fonctionne maintenant sans python -m
+```
+
+Construire la distribution : `python -m build` écrit `dist/maintai-0.2.0-py3-none-any.whl`.
+Le wheel contient le code, pas le modèle : sur une autre machine, indiquez son dossier dans `MAINTAI_MODELS_DIR`.
+
+## Suivre les entraînements avec MLflow (TP5)
+
+```bash
+python -m maintai.train                        # un run : régression logistique, C=1.0
+python -m maintai.train --C 0.01               # un autre réglage
+python -m maintai.train --threshold 0.2        # un autre seuil d'alerte
+python -m maintai.train --model forest         # un autre modèle
+mlflow ui                                      # http://localhost:5000, mode « Model training »
+```
+
+Chaque run enregistre ses paramètres, l'empreinte des données (`data_md5`), ses métriques et le modèle,
+avec les versions exactes des bibliothèques. Les runs sont dans `mlflow.db` et `mlruns/` (non versionnés).
+
+## Versionner les données avec DVC (TP5)
+
+```bash
+dvc init --subdir                              # dans TP/TP5
+dvc add data/sensors.csv                       # crée data/sensors.csv.dvc (versionné par Git)
+dvc remote add --local -d stockage C:/dvc-stockage
+dvc push                                       # copie les données dans le stockage
+python -m maintai.dataset --n 8000 --seed 7    # une nouvelle version des données
+dvc add data/sensors.csv && git commit ...     # nouvelle version
+git checkout HEAD~1 -- data/sensors.csv.dvc && dvc checkout   # revenir à la version précédente
+dvc pull                                       # récupérer les données depuis le stockage
+```
+
+## Lancer MaintAI avec Docker (TP6)
+
+```bash
+python -m maintai.dataset & python -m maintai.train   # le modèle, dans models/
+copy .env.example .env                                  # puis choisir une clé
+docker build -t maintai:0.4.0 .                         # l'image : code + bibliothèques
+docker run -d --name maintai-api -p 8000:8000 --env-file .env -v "%cd%\models:/app/models:ro" maintai:0.4.0
+docker rm -f maintai-api
+docker compose up -d --build                            # l'API (8000) et l'interface (8501)
+docker compose down
+```
+
+L'image ne contient ni le modèle, ni les données, ni la clé : ils arrivent au lancement (volumes, `--env-file`).
+
+## Intégration continue, déploiement et surveillance (TP7)
+
+Le fichier `.github/workflows/ci.yml` est à la **racine du dépôt** (GitHub ne le lit pas ailleurs).
+À chaque push et pull request, GitHub Actions lance : `ruff check`, l'entraînement, `pytest`, `docker build`.
+Un tag `v*` publie en plus l'image sur `ghcr.io/<compte>/maintai:<tag>`.
+
+```bash
+git tag v0.5.0 && git push origin v0.5.0       # publie ghcr.io/<compte>/maintai:v0.5.0
+```
+
+Sur la machine de déploiement (Docker seulement), dans un dossier avec `deploy/compose.yaml`,
+un `.env` (copié de `deploy/.env.example`) et l'artefact `maintai-modele` de la CI (`models/`, `data/`) :
+
+```bash
+docker compose up -d                             # http://<IP>:8000/health depuis une autre machine
+docker compose logs -f api                       # une ligne par requête : méthode, chemin, code, durée
+```
+
+Retour arrière : remettre l'ancien tag dans `MAINTAI_IMAGE` (`.env`), puis `docker compose up -d`.
+
+Surveillance :
+
+```bash
+curl http://localhost:8000/stats                 # requêtes, erreurs 5xx, durée moyenne
+python -m maintai.simulate --key <clé> --hotter 15   # 50 relevés, machines plus chaudes
+python -m maintai.drift                          # compare logs/predictions.jsonl aux données d'entraînement
+docker compose exec api python -m maintai.drift  # la même chose, dans le conteneur
+```
+
+## Un LLM et la recherche dans les documents (TP8)
+
+Il faut Ollama (https://ollama.com) et deux modèles :
+
+```bash
+ollama pull qwen2.5:1.5b            # le modèle de langage (986 Mo)
+ollama pull qwen3-embedding:0.6b    # le modèle d'embedding (639 Mo)
+```
+
+```bash
+python -m maintai.llm "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin"   # un incident vérifié (JSON)
+python -m maintai.rag.index                          # découpe corpus/ et construit index/ (150 mots, chevauchement 30)
+python -m maintai.rag.index --taille 60 --chevauchement 15
+python -m maintai.rag.index --question "Que faire si la vibration dépasse 15 mm/s ?"
+python -m maintai.rag.evaluate                       # hit@3 sur rag_eval/questions.jsonl
 python -m maintai.rag.evaluate -k 1
-
-# Refaire toute la mesure des trois tailles (30/10, 60/15, 150/30)
-python -m scripts.mesure_rag          # écrit reports/sprint2.json
 ```
 
-Pour mesurer une autre taille que celle par défaut, on peut passer
-`--taille` et `--chevauchement`, et ranger l'index dans un autre dossier avec
-la variable `MAINTAI_INDEX_DIR`.
+Ollama sur une autre machine (serveur de la classe) : `MAINTAI_LLM_URL=http://<IP>:11434`.
+Les tests n'ont besoin ni d'Ollama ni du réseau : ils utilisent un faux LLM et un faux modèle d'embedding.
 
-### Tests et style
+### Exercices du TP8 (S10)
+
+Les scripts de mesure et les résultats réels sont dans `exos/` et `reports/` ; les réponses
+rédigées (prédictions, sorties, écarts, tests) sont dans `EXERCICES.md`.
 
 ```bash
-pytest                                 # 40 tests, hors ligne, ~3 s
-ruff check maintai tests scripts
+python exos/mesurer_sprint1.py     # exercices 1 à 3 : validité, température (Ollama)
+python exos/mesurer_multi.py       # exercice 4 : plusieurs symptômes, avec/sans max_length (Ollama)
+python exos/mesurer_rag.py         # exercices 5 à 7 : titre, recherche par mots, note piégée (Ollama)
+python exos/mesurer_serveur.py     # exercice 8 : 1 puis 3 élèves en même temps sur un PC
+python exos/executer_mesures_cli.py # sorties CLI de référence (LLM, index, évaluation)
 ```
 
-La CI GitHub (`.github/workflows/ci.yml`, job `tp8`) lance exactement ces deux
-commandes sans installer Ollama.
-
-## Résultats
-
-**Sprint 1** (5 messages, `qwen2.5:1.5b`, PC portable sans carte graphique) :
-
-- sans schéma : **0/5** réponses valides (toutes encadrées de ```` ```json ```` et clés souvent anglaises) ;
-- avec schéma : **5/5** réponses valides, 3,7 à 3,9 s par appel quand le modèle est chargé ;
-- premier appel à froid (chargement du modèle) : 97,8 s.
-
-**Sprint 2** (15 questions, `qwen3-embedding:0.6b`) :
-
-| Taille, chevauchement | Morceaux | Index (s) | hit@1 | hit@3 |
-|---|---|---|---|---|
-| 30, 10 | 128 | 130,2 | 0,80 | 0,93 |
-| 60, 15 | 58 | 7,7 | 0,87 | 0,93 |
-| 150, 30 | 24 | 6,6 | 0,87 | **1,00** |
-
-Le réglage retenu est **150 mots, chevauchement 30** (ADR 007) : seul réglage
-qui retrouve les 15 documents, avec un hit@1 égal au meilleur. La première
-durée d'index inclut le chargement du modèle ; les suivantes sont mesurées
-modèle déjà chaud.
+Les tests des exercices (faux LLM, hors ligne) sont dans `tests/test_exercices.py`.
 
 ## Structure
 
-```text
-TP8/
-├── maintai/
-│   ├── config.py              # URL Ollama, modèles, chemins (variables d'environnement)
-│   ├── llm.py                 # Incident, ollama(), extraire_incident(), CLI
-│   └── rag/
-│       ├── index.py           # découper, normaliser, Index, chercher, CLI
-│       └── evaluate.py        # charger_questions, evaluer, CLI hit@k
-├── corpus/                    # 17 documents de maintenance (.md)
-├── rag_eval/questions.jsonl   # 15 questions avec leur document source attendu
-├── messages.txt               # 5 messages de techniciens pour le sprint 1
-├── scripts/
-│   ├── mesure_llm.py          # mesure « sans schéma / avec schéma »
-│   └── mesure_rag.py          # mesure hit@1 et hit@3 pour 3 tailles de morceaux
-├── tests/
-│   ├── test_llm.py            # 14 tests : formulaire, erreurs, Ollama simulé, CLI
-│   └── test_rag.py            # 26 tests : découpage, index, cosinus, hit@k, CLI
-├── docs/
-│   ├── adr/007-taille-des-morceaux.md
-│   └── captures/ollama_list.png
-├── reports/                   # sorties JSON des mesures réelles (sprint1, sprint2)
-├── CR_TP8_Mazine_CHATER.md    # compte rendu complet
-├── pyproject.toml
-├── pytest.ini
-└── requirements.txt
 ```
-
-## Variables d'environnement
-
-| Variable | Défaut | Rôle |
-|---|---|---|
-| `MAINTAI_LLM_URL` | `http://localhost:11434` | adresse du serveur Ollama |
-| `MAINTAI_LLM_MODEL` | `qwen2.5:1.5b` | modèle qui remplit le formulaire `Incident` |
-| `MAINTAI_EMBED_MODEL` | `qwen3-embedding:0.6b` | modèle qui calcule les vecteurs |
-| `MAINTAI_CORPUS_DIR` | `corpus/` | dossier des documents `.md` à indexer |
-| `MAINTAI_INDEX_DIR` | `index/` | dossier où lire et écrire l'index |
-| `MAINTAI_EVAL_DIR` | `rag_eval/` | dossier de `questions.jsonl` |
-
-`get_settings()` relit l'environnement à chaque appel : les tests peuvent
-changer de dossier sans redémarrer Python.
-
-## Choix de conception
-
-- **Le LLM est un paramètre, pas un import.** `extraire_incident(message, llm)`
-  reçoit une fonction `str -> str`. En service c'est `ollama_incident` ; dans
-  les tests c'est une fonction qui rend des réponses choisies.
-- **Deux essais au maximum.** Si la deuxième réponse est encore invalide,
-  `extraire_incident` lève `ValueError`. Pydantic vérifie la forme, pas la
-  vérité : un incident valide peut rester faux (voir le compte rendu).
-- **Même modèle d'embedding pour l'index et pour les questions.** Changer de
-  modèle oblige à reconstruire l'index.
-- **Index sur disque.** `vecteurs.npy` (une ligne par morceau) et
-  `morceaux.jsonl` sont écrits une fois ; une question ne calcule qu'un seul
-  vecteur, puis un produit matriciel donne tous les cosinus.
-- **Taille des morceaux : 150 mots, chevauchement 30** (ADR 007).
-
-## Ce qui reste à faire
-
-Voir la section « Ce qui reste flou » du compte rendu : seuil de rejet quand
-aucun morceau n'est pertinent, validation métier après Pydantic, et branchement
-des morceaux retrouvés dans un LLM (séance suivante).
+maintai/            code du projet
+  config.py         chemins et paramètres
+  dataset.py        génération des données synthétiques
+  data.py           chargement et découpage
+  train.py          entraînement, évaluation, sauvegarde
+  predict.py        chargement du modèle et prédiction
+  api/              API FastAPI (TP1, TP2)
+  client.py         client HTTP de l'API (TP3)
+  cli.py            commande maintai-predict (TP4)
+  tracking.py       suivi des entraînements avec MLflow (TP5)
+  monitoring.py     journal des requêtes et des prédictions (TP7)
+  drift.py          détection de dérive des données (TP7)
+  simulate.py       envoi de relevés de test à l'API (TP7)
+  llm.py            du message d'un technicien à un incident vérifié (TP8)
+  rag/index.py      découper, indexer, chercher par le sens (TP8)
+  rag/evaluate.py   hit@k sur le jeu de questions de test (TP8)
+corpus/             les documents de maintenance (notices, procédures, rapports) (TP8)
+rag_eval/           les questions de test et leur réponse attendue (TP8)
+exos/               scripts de mesure et outils des exercices S10 (TP8)
+reports/            résultats bruts et logs des mesures (TP8), dont rag_exercices.json
+EXERCICES.md        réponses rédigées des exercices S10 (TP8)
+web/                client web HTML/JS (TP2)
+ui/                 interface Streamlit (TP3)
+tests/              tests pytest
+docs/adr/           décisions d'architecture
+pyproject.toml      fiche d'identité du package (TP4)
+data/sensors.csv.dvc  version des données suivie par DVC (TP5)
+Dockerfile          recette de l'image (TP6)
+compose.yaml        l'API et l'interface en deux conteneurs (TP6)
+requirements-docker.txt  bibliothèques de l'image, versions figées (TP6)
+.github/workflows/ci.yml le pipeline CI (TP7), à la racine du dépôt
+deploy/             compose.yaml et .env.example de la machine de déploiement (TP7)
+```

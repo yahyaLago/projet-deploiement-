@@ -1,14 +1,12 @@
-# Notice : compresseur d'air C1
+# Notice : compresseur à vis CV-37 (compresseurs C1 et C2)
 
-Le compresseur C1 alimente le réseau d'air comprimé de l'atelier à une pression de service de 8 bar. Son moteur électrique est protégé par un disjoncteur thermique et par une sonde de température placée sur la culasse.
-
-## Limites de fonctionnement
-
-- Température de refoulement normale : 75 °C.
-- Une température supérieure à 100 °C déclenche l'arrêt automatique du compresseur.
-- Pression maximale admissible : 10 bar ; la soupape de sécurité s'ouvre à 10,5 bar.
-- La courroie doit être remplacée toutes les 2 000 heures ou tous les six mois.
+## Description
+Compresseur à vis lubrifié, 37 kW, pression de service 7,5 bar, sécheur intégré.
 
 ## Entretien
+- Chaque semaine : purge des condensats, contrôle du niveau d'huile.
+- Toutes les 2 000 heures : remplacement du filtre à air et du filtre à huile.
+- Toutes les 8 000 heures : remplacement du séparateur air-huile et vidange.
 
-Vidange de l'huile du carter toutes les 4 000 heures, contrôle du niveau chaque semaine et nettoyage du filtre à air tous les mois. Si le moteur ne démarre pas, vérifier d'abord le disjoncteur et l'arrêt d'urgence, puis la présence de tension.
+## Signaux d'alerte
+Un bruit métallique au démarrage signale souvent une courroie détendue ou un roulement fatigué. Une température de sortie d'air supérieure à 100 °C déclenche l'arrêt automatique : vérifier le radiateur et le niveau d'huile avant de réarmer.

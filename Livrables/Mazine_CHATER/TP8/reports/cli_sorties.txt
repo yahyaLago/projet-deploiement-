@@ -1,0 +1,61 @@
+$ python -m maintai.llm la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin
+(6.6 s)
+{"machine": "la presse 3", "symptome": "vibration", "urgence": 3, "temperature_c": 85.0}
+
+$ python -m maintai.llm convoyeur 4 à l'arrêt complet, la ligne est bloquée
+(3.5 s)
+{"machine": "Convoyeur 4", "symptome": "arret", "urgence": 3, "temperature_c": null}
+
+$ python -m maintai.rag.index --taille 30 --chevauchement 10
+(6.9 s)
+118 morceaux de 30 mots (chevauchement 10), vecteurs de 1024 nombres, 6 s -> C:\Users\mazin\AppData\Local\Temp\opencode\projet-deploiement\Livrables\Mazine_CHATER\TP8\index
+
+$ python -m maintai.rag.evaluate
+(41.7 s)
+hit@3 = 0.73 (11/15 questions)
+  ratée : Le moteur de la presse est brûlant, faut-il l'arrêter ?
+  ratée : Tous les combien faut-il vidanger l'huile de la presse hydraulique ?
+  ratée : Pourquoi la presse 3 est-elle tombée en panne en 2024 ?
+  ratée : Quelle pression doit-on avoir aux prises d'air de l'atelier ?
+
+$ python -m maintai.rag.evaluate -k 1
+(42.8 s)
+hit@1 = 0.53 (8/15 questions)
+  ratée : Que faire si la vibration dépasse 15 mm/s ?
+  ratée : Le moteur de la presse est brûlant, faut-il l'arrêter ?
+  ratée : Tous les combien faut-il vidanger l'huile de la presse hydraulique ?
+  ratée : Quelles sont les étapes pour mettre une machine en sécurité avant de la réparer ?
+  ratée : Pourquoi la presse 3 est-elle tombée en panne en 2024 ?
+  ratée : Quelle pression doit-on avoir aux prises d'air de l'atelier ?
+  ratée : Combien de temps faut-il pour recharger un chariot élévateur ?
+
+$ python -m maintai.rag.index --taille 150 --chevauchement 30
+(5.1 s)
+22 morceaux de 150 mots (chevauchement 30), vecteurs de 1024 nombres, 4 s -> C:\Users\mazin\AppData\Local\Temp\opencode\projet-deploiement\Livrables\Mazine_CHATER\TP8\index
+
+$ python -m maintai.rag.evaluate
+(43.2 s)
+hit@3 = 0.87 (13/15 questions)
+  ratée : Où faut-il jeter les chiffons pleins d'huile ?
+  ratée : Quand a-t-on changé la courroie du compresseur C1 ?
+
+$ python -m maintai.rag.evaluate -k 1
+(41.7 s)
+hit@1 = 0.67 (10/15 questions)
+  ratée : Le moteur de la presse est brûlant, faut-il l'arrêter ?
+  ratée : Le compresseur fait un bruit de métal quand il démarre, d'où ça vient ?
+  ratée : Que se passe-t-il si la pompe tourne sans eau ?
+  ratée : Où faut-il jeter les chiffons pleins d'huile ?
+  ratée : Quand a-t-on changé la courroie du compresseur C1 ?
+
+$ python -m maintai.rag.index --question Où faut-il jeter les chiffons pleins d'huile ?
+(3.1 s)
+0.436  manuel_atelier.md                les poubelles ordinaires. Les huiles usagées sont vidées dans la cuve ...
+0.368  procedure_lubrification.md       # Procédure : lubrification des roulements Un roulement mal graissé ch...
+0.347  notice_tour.md                   # Notice : tour à commande numérique TN-400 (tours T1 et T2) ## Descri...
+
+$ python -m maintai.rag.index --question Quand a-t-on changé la courroie du compresseur C1 ?
+(3.9 s)
+0.574  registre_maintenance_2025.md     d'entraînement, détendue et fissurée ; bruit au démarrage disparu. - 2...
+0.551  rapport_incident_2024_07.md      # Rapport d'incident : compresseur C2, juillet 2024 ## Faits Pendant l...
+0.545  notice_compresseur.md            # Notice : compresseur à vis CV-37 (compresseurs C1 et C2) ## Descript...

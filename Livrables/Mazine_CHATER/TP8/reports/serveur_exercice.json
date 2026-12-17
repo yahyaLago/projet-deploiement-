@@ -1,0 +1,263 @@
+{
+  "messages": [
+    "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+    "Compresseur C2 : bruit métallique au démarrage, rien d'urgent",
+    "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine",
+    "convoyeur 4 à l'arrêt complet, la ligne est bloquée",
+    "pompe P7 un peu chaude (62 degrés) mais tourne normalement"
+  ],
+  "essai_reseau": {
+    "ip": "192.168.23.76",
+    "erreur": "ConnectError: [WinError 10061] Aucune connexion n’a pu être établie car l’ordinateur cible l’a expressément refusée"
+  },
+  "un_eleve": {
+    "total": 15.9,
+    "messages": [
+      {
+        "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+        "secondes": 3.5,
+        "valide": true,
+        "sortie": {
+          "machine": "la presse 3",
+          "symptome": "vibration",
+          "urgence": 3,
+          "temperature_c": 85.0
+        }
+      },
+      {
+        "message": "Compresseur C2 : bruit métallique au démarrage, rien d'urgent",
+        "secondes": 3.0,
+        "valide": true,
+        "sortie": {
+          "machine": "Compresseur C2",
+          "symptome": "bruit",
+          "urgence": 1,
+          "temperature_c": null
+        }
+      },
+      {
+        "message": "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine",
+        "secondes": 3.1,
+        "valide": true,
+        "sortie": {
+          "machine": "T1",
+          "symptome": "fuite",
+          "urgence": 2,
+          "temperature_c": null
+        }
+      },
+      {
+        "message": "convoyeur 4 à l'arrêt complet, la ligne est bloquée",
+        "secondes": 3.1,
+        "valide": true,
+        "sortie": {
+          "machine": "Convoyeur 4",
+          "symptome": "arret",
+          "urgence": 3,
+          "temperature_c": null
+        }
+      },
+      {
+        "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement",
+        "secondes": 3.2,
+        "valide": true,
+        "sortie": {
+          "machine": "Pompe P7",
+          "symptome": "autre",
+          "urgence": 2,
+          "temperature_c": 62.0
+        }
+      }
+    ]
+  },
+  "trois_eleves": {
+    "duree_mur": 17.2,
+    "totaux": [
+      16.1,
+      17.2,
+      16.6
+    ],
+    "messages": [
+      {
+        "total": 16.1,
+        "messages": [
+          {
+            "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+            "secondes": 3.5,
+            "valide": true,
+            "sortie": {
+              "machine": "la presse 3",
+              "symptome": "vibration",
+              "urgence": 3,
+              "temperature_c": 85.0
+            }
+          },
+          {
+            "message": "Compresseur C2 : bruit métallique au démarrage, rien d'urgent",
+            "secondes": 3.1,
+            "valide": true,
+            "sortie": {
+              "machine": "Compresseur C2",
+              "symptome": "bruit",
+              "urgence": 1,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine",
+            "secondes": 3.1,
+            "valide": true,
+            "sortie": {
+              "machine": "T1",
+              "symptome": "fuite",
+              "urgence": 2,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "convoyeur 4 à l'arrêt complet, la ligne est bloquée",
+            "secondes": 3.2,
+            "valide": true,
+            "sortie": {
+              "machine": "Convoyeur 4",
+              "symptome": "arret",
+              "urgence": 3,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement",
+            "secondes": 3.2,
+            "valide": true,
+            "sortie": {
+              "machine": "Pompe P7",
+              "symptome": "autre",
+              "urgence": 2,
+              "temperature_c": 62.0
+            }
+          }
+        ]
+      },
+      {
+        "total": 17.2,
+        "messages": [
+          {
+            "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+            "secondes": 4.6,
+            "valide": true,
+            "sortie": {
+              "machine": "la presse 3",
+              "symptome": "vibration",
+              "urgence": 3,
+              "temperature_c": 85.0
+            }
+          },
+          {
+            "message": "Compresseur C2 : bruit métallique au démarrage, rien d'urgent",
+            "secondes": 2.9,
+            "valide": true,
+            "sortie": {
+              "machine": "Compresseur C2",
+              "symptome": "bruit",
+              "urgence": 1,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine",
+            "secondes": 3.0,
+            "valide": true,
+            "sortie": {
+              "machine": "T1",
+              "symptome": "fuite",
+              "urgence": 2,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "convoyeur 4 à l'arrêt complet, la ligne est bloquée",
+            "secondes": 3.3,
+            "valide": true,
+            "sortie": {
+              "machine": "Convoyeur 4",
+              "symptome": "arret",
+              "urgence": 3,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement",
+            "secondes": 3.3,
+            "valide": true,
+            "sortie": {
+              "machine": "Pompe P7",
+              "symptome": "autre",
+              "urgence": 2,
+              "temperature_c": 62.0
+            }
+          }
+        ]
+      },
+      {
+        "total": 16.6,
+        "messages": [
+          {
+            "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+            "secondes": 4.0,
+            "valide": true,
+            "sortie": {
+              "machine": "la presse 3",
+              "symptome": "vibration",
+              "urgence": 3,
+              "temperature_c": 85.0
+            }
+          },
+          {
+            "message": "Compresseur C2 : bruit métallique au démarrage, rien d'urgent",
+            "secondes": 3.1,
+            "valide": true,
+            "sortie": {
+              "machine": "Compresseur C2",
+              "symptome": "bruit",
+              "urgence": 1,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine",
+            "secondes": 3.0,
+            "valide": true,
+            "sortie": {
+              "machine": "T1",
+              "symptome": "fuite",
+              "urgence": 2,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "convoyeur 4 à l'arrêt complet, la ligne est bloquée",
+            "secondes": 3.3,
+            "valide": true,
+            "sortie": {
+              "machine": "Convoyeur 4",
+              "symptome": "arret",
+              "urgence": 3,
+              "temperature_c": null
+            }
+          },
+          {
+            "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement",
+            "secondes": 3.3,
+            "valide": true,
+            "sortie": {
+              "machine": "Pompe P7",
+              "symptome": "autre",
+              "urgence": 2,
+              "temperature_c": 62.0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,39 +1,66 @@
-"""Configuration du TP8 : serveur Ollama, modèles et chemins du corpus.
-
-Comme au TP7, rien n'est figé dans le code : `get_settings()` relit
-l'environnement à chaque appel pour que les tests et les mesures puissent
-changer d'URL, de modèle ou de dossier sans redémarrer Python.
-"""
-
-from __future__ import annotations
-
+"""Configuration du projet : chemins et paramètres, lus depuis l'environnement."""
 import os
 from dataclasses import dataclass
 from pathlib import Path
 
-# Racine du TP8 (le dossier qui contient maintai/, corpus/, rag_eval/).
 ROOT = Path(__file__).resolve().parent.parent
+
+# Contrat d'entrée du modèle : noms et ordre des variables
+FEATURES = ["temperature_c", "vibration_mm_s", "load_pct", "runtime_hours"]
+TARGET = "failure"
+SEED = 42
 
 
 @dataclass(frozen=True)
 class Settings:
-    """Paramètres du TP8, lus dans l'environnement."""
+    data_path: Path
+    models_dir: Path
+    threshold: float
+    api_key: str | None = None
+    cors_origins: tuple[str, ...] = ()
+    log_dir: Path = ROOT / "logs"
+    # TP8 : le modèle de langage (Ollama) et les documents
+    llm_url: str = "http://localhost:11434"
+    llm_model: str = "qwen2.5:1.5b"
+    embed_model: str = "qwen3-embedding:0.6b"
+    corpus_dir: Path = ROOT / "corpus"
+    index_dir: Path = ROOT / "index"
 
-    llm_url: str
-    llm_model: str
-    embed_model: str
-    corpus_dir: Path
-    index_dir: Path
-    eval_dir: Path
+    @property
+    def model_path(self) -> Path:
+        return self.models_dir / "model.joblib"
+
+    @property
+    def info_path(self) -> Path:
+        return self.models_dir / "model_info.json"
+
+    @property
+    def metrics_path(self) -> Path:
+        return self.models_dir / "metrics.json"
+
+    @property
+    def predictions_log(self) -> Path:
+        return self.log_dir / "predictions.jsonl"
 
 
 def get_settings() -> Settings:
-    """Lit l'environnement au moment de l'appel, jamais mis en cache."""
+    """Lit la configuration à chaque appel, pour que les tests puissent la modifier."""
     return Settings(
-        llm_url=os.getenv("MAINTAI_LLM_URL", "http://localhost:11434").rstrip("/"),
+        data_path=Path(os.getenv("MAINTAI_DATA_PATH", str(ROOT / "data" / "sensors.csv"))),
+        models_dir=Path(os.getenv("MAINTAI_MODELS_DIR", str(ROOT / "models"))),
+        threshold=float(os.getenv("MAINTAI_THRESHOLD", "0.3")),
+        api_key=os.getenv("MAINTAI_API_KEY") or None,
+        cors_origins=tuple(
+            o.strip()
+            for o in os.getenv(
+                "MAINTAI_CORS_ORIGINS", "http://localhost:5500,http://127.0.0.1:5500"
+            ).split(",")
+            if o.strip()
+        ),
+        log_dir=Path(os.getenv("MAINTAI_LOG_DIR", str(ROOT / "logs"))),
+        llm_url=os.getenv("MAINTAI_LLM_URL", "http://localhost:11434"),
         llm_model=os.getenv("MAINTAI_LLM_MODEL", "qwen2.5:1.5b"),
         embed_model=os.getenv("MAINTAI_EMBED_MODEL", "qwen3-embedding:0.6b"),
         corpus_dir=Path(os.getenv("MAINTAI_CORPUS_DIR", str(ROOT / "corpus"))),
         index_dir=Path(os.getenv("MAINTAI_INDEX_DIR", str(ROOT / "index"))),
-        eval_dir=Path(os.getenv("MAINTAI_EVAL_DIR", str(ROOT / "rag_eval"))),
     )

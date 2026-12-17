@@ -1,306 +1,111 @@
-"""Tests du sprint 2 : découpage, index, recherche par le sens et évaluation.
-
-L'embedder Ollama est remplacé par une fonction déterministe à base de mots-clés :
-les tests vérifient la logique (cosinus, ordre, sauvegarde, hit@k) sans réseau
-et sans modèle d'embedding.
-"""
-
-from __future__ import annotations
-
-import json
-from pathlib import Path
+"""TP8 · sprint 2 : découper, indexer, chercher, mesurer, avec un faux modèle d'embedding."""
+import zlib
 
 import numpy as np
 import pytest
 
-import maintai.rag.evaluate as module_evaluate
-import maintai.rag.index as module_index
-from maintai.rag.evaluate import charger_questions, evaluer
-from maintai.rag.index import (
-    Index,
-    chercher,
-    construire_index,
-    decouper,
-    normaliser,
-)
-
-MOTS = ("vibration", "huile", "pression", "chaleur", "bruit")
+from maintai.config import ROOT
+from maintai.rag.evaluate import charger_questions, est_trouve, hit_at_k
+from maintai.rag.index import Index, chercher, construire_index, decouper, normaliser
 
 
-def embed_mots(textes: list[str]) -> np.ndarray:
-    """Un vecteur de comptes de mots-clés : deux textes proches partagent des mots."""
-    lignes = []
-    for texte in textes:
-        minuscule = texte.lower()
-        lignes.append([float(minuscule.count(mot)) for mot in MOTS] + [1.0])
-    return np.array(lignes, dtype=np.float32)
+def faux_embed(textes: list[str]) -> np.ndarray:
+    """Un faux modèle d'embedding : chaque mot allume une case du vecteur (sac de mots)."""
+    v = np.zeros((len(textes), 256), dtype=np.float32)
+    for i, texte in enumerate(textes):
+        for mot in texte.lower().replace("?", " ").replace(",", " ").split():
+            v[i, zlib.crc32(mot.encode()) % 256] += 1
+    return v + 1e-6                      # jamais de vecteur nul
 
 
-# --- découpage -----------------------------------------------------------------
+def test_decouper_avance_de_taille_moins_chevauchement():
+    texte = " ".join(f"m{i}" for i in range(100))
+    morceaux = decouper(texte, taille=60, chevauchement=15)
+    assert [m.split()[0] for m in morceaux] == ["m0", "m45"]
+    assert len(morceaux[0].split()) == 60
 
 
-def test_decouper_un_texte_court_donne_un_morceau():
-    assert decouper("un deux trois", taille=60, chevauchement=15) == ["un deux trois"]
+def test_deux_morceaux_voisins_partagent_le_chevauchement():
+    texte = " ".join(f"m{i}" for i in range(100))
+    premier, second = decouper(texte, taille=60, chevauchement=15)
+    assert premier.split()[-15:] == second.split()[:15]
 
 
-def test_decouper_respecte_la_taille_et_le_chevauchement():
-    texte = " ".join(f"mot{i}" for i in range(10))
-    morceaux = decouper(texte, taille=4, chevauchement=2)
-    assert morceaux == [
-        "mot0 mot1 mot2 mot3",
-        "mot2 mot3 mot4 mot5",
-        "mot4 mot5 mot6 mot7",
-        "mot6 mot7 mot8 mot9",
-    ]
+def test_aucun_mot_n_est_perdu():
+    mots = [f"m{i}" for i in range(137)]
+    morceaux = decouper(" ".join(mots), taille=40, chevauchement=10)
+    assert {m for morceau in morceaux for m in morceau.split()} == set(mots)
 
 
-def test_decouper_ne_perd_aucun_mot():
-    texte = " ".join(f"m{i}" for i in range(23))
-    morceaux = decouper(texte, taille=6, chevauchement=2)
-    mots_retrouves = set()
-    for morceau in morceaux:
-        mots_retrouves.update(morceau.split())
-    assert mots_retrouves == set(texte.split())
-    assert morceaux[-1].endswith("m22")
+def test_un_texte_court_donne_un_seul_morceau():
+    assert decouper("panne du moteur", taille=60, chevauchement=15) == ["panne du moteur"]
 
 
-def test_decouper_sans_chevauchement():
-    texte = "un deux trois quatre cinq"
-    assert decouper(texte, taille=2, chevauchement=0) == [
-        "un deux",
-        "trois quatre",
-        "cinq",
-    ]
+def test_un_chevauchement_trop_grand_est_refuse():
+    with pytest.raises(ValueError):
+        decouper("a b c", taille=10, chevauchement=10)
 
 
-def test_decouper_refuse_une_taille_nulle_ou_negative():
-    with pytest.raises(ValueError, match="taille > 0"):
-        decouper("un deux", taille=0)
-    with pytest.raises(ValueError, match="taille > 0"):
-        decouper("un deux", taille=-3)
+def test_normaliser_donne_des_vecteurs_de_longueur_1():
+    v = normaliser(np.array([[3.0, 4.0], [1.0, 0.0]]))
+    assert np.allclose(np.linalg.norm(v, axis=1), 1)
 
 
-def test_decouper_refuse_un_chevauchement_invalide():
-    with pytest.raises(ValueError, match="chevauchement"):
-        decouper("un deux trois", taille=3, chevauchement=3)
-    with pytest.raises(ValueError, match="chevauchement"):
-        decouper("un deux trois", taille=3, chevauchement=-1)
+@pytest.fixture
+def petit_corpus(tmp_path):
+    (tmp_path / "vibration.md").write_text("La vibration du palier dépasse le seuil : arrêter la machine.",
+                                           encoding="utf-8")
+    (tmp_path / "dechets.md").write_text("Les chiffons pleins d'huile vont dans le fût rouge.", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("pas un document markdown", encoding="utf-8")
+    return tmp_path
 
 
-# --- normalisation ---------------------------------------------------------------
+def test_l_index_garde_la_source_de_chaque_morceau(petit_corpus):
+    index = construire_index(petit_corpus, faux_embed)
+    assert {m["source"] for m in index.morceaux} == {"vibration.md", "dechets.md"}
+    assert index.vecteurs.shape == (2, 256)
 
 
-def test_normaliser_ramene_chaque_ligne_a_la_longueur_1():
-    vecteurs = np.array([[3.0, 4.0], [0.0, 5.0]], dtype=np.float32)
-    normalises = normaliser(vecteurs)
-    longueurs = np.linalg.norm(normalises, axis=1)
-    assert np.allclose(longueurs, [1.0, 1.0])
-    assert np.allclose(normalises[0], [0.6, 0.8])
+def test_chercher_rend_les_k_plus_proches_dans_l_ordre(petit_corpus):
+    index = construire_index(petit_corpus, faux_embed)
+    resultats = chercher("où vont les chiffons pleins d'huile ?", index, faux_embed, k=2)
+    assert resultats[0]["source"] == "dechets.md"
+    assert resultats[0]["score"] >= resultats[1]["score"]
 
 
-def test_normaliser_supporte_un_vecteur_nul():
-    normalises = normaliser(np.array([[0.0, 0.0], [1.0, 0.0]], dtype=np.float32))
-    assert not np.isnan(normalises).any()
-    assert np.allclose(normalises[0], [0.0, 0.0])
-
-
-# --- index -----------------------------------------------------------------------
-
-
-def test_construire_index_decoupe_tous_les_documents(tmp_path: Path):
-    (tmp_path / "a.md").write_text(" ".join(["vibration"] * 10), encoding="utf-8")
-    (tmp_path / "b.md").write_text(" ".join(["huile"] * 10), encoding="utf-8")
-    (tmp_path / "ignore.txt").write_text("pas un document markdown", encoding="utf-8")
-
-    index = construire_index(tmp_path, embed_mots, taille=5, chevauchement=0)
-
-    assert len(index.morceaux) == 4
-    assert {morceau["source"] for morceau in index.morceaux} == {"a.md", "b.md"}
-    assert index.vecteurs.shape == (4, len(MOTS) + 1)
-    longueurs = np.linalg.norm(index.vecteurs, axis=1)
-    assert np.allclose(longueurs, 1.0)
-
-
-def test_construire_index_refuse_un_dossier_sans_markdown(tmp_path: Path):
-    with pytest.raises(FileNotFoundError, match="Aucun document"):
-        construire_index(tmp_path, embed_mots)
-
-
-def test_index_aller_retour_sur_disque(tmp_path: Path):
-    dossier_docs = tmp_path / "docs"
-    dossier_docs.mkdir()
-    (dossier_docs / "doc.md").write_text("la vibration est forte", encoding="utf-8")
-    index = construire_index(dossier_docs, embed_mots, taille=10, chevauchement=0)
-
-    dossier_index = tmp_path / "index"
-    index.enregistrer(dossier_index)
-
-    assert (dossier_index / "vecteurs.npy").exists()
-    assert (dossier_index / "morceaux.jsonl").exists()
-    relu = Index.charger(dossier_index)
+def test_l_index_se_relit_a_l_identique(petit_corpus, tmp_path_factory):
+    dossier = tmp_path_factory.mktemp("index")
+    index = construire_index(petit_corpus, faux_embed)
+    index.enregistrer(dossier)
+    relu = Index.charger(dossier)
     assert relu.morceaux == index.morceaux
     assert np.allclose(relu.vecteurs, index.vecteurs)
 
 
-def test_charger_un_index_absent_donne_un_message_clair(tmp_path: Path):
-    with pytest.raises(FileNotFoundError, match="Pas d'index"):
-        Index.charger(tmp_path / "absent")
+def test_un_index_absent_donne_un_message_clair(tmp_path):
+    with pytest.raises(FileNotFoundError, match="maintai.rag.index"):
+        Index.charger(tmp_path)
 
 
-def test_charger_un_index_incoherent_est_refuse(tmp_path: Path):
-    dossier = tmp_path / "index"
-    dossier.mkdir()
-    np.save(dossier / "vecteurs.npy", np.zeros((2, 3), dtype=np.float32))
-    (dossier / "morceaux.jsonl").write_text(
-        json.dumps({"source": "a.md", "texte": "seul"}) + "\n", encoding="utf-8"
-    )
-    with pytest.raises(ValueError, match="incohérent"):
-        Index.charger(dossier)
+def test_un_hit_demande_la_bonne_source_et_la_reponse():
+    q = {"question": "?", "source": "dechets.md", "attendu": "fût rouge"}
+    assert est_trouve(q, [{"source": "dechets.md", "texte": "dans le fût rouge"}])
+    assert not est_trouve(q, [{"source": "dechets.md", "texte": "le local technique"}])
+    assert not est_trouve(q, [{"source": "autre.md", "texte": "dans le fût rouge"}])
 
 
-# --- recherche -------------------------------------------------------------------
+def test_hit_at_k_compte_les_questions_trouvees(petit_corpus):
+    index = construire_index(petit_corpus, faux_embed)
+    questions = [{"question": "chiffons pleins d'huile", "source": "dechets.md", "attendu": "fût rouge"},
+                 {"question": "chiffons pleins d'huile", "source": "vibration.md", "attendu": "palier"}]
+    score, ratees = hit_at_k(questions, index, faux_embed, k=1)
+    assert score == 0.5
+    assert len(ratees) == 1
 
 
-@pytest.fixture
-def petit_index(tmp_path: Path) -> Index:
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    (docs / "vibration.md").write_text("vibration vibration vibration", encoding="utf-8")
-    (docs / "huile.md").write_text("huile huile pression", encoding="utf-8")
-    (docs / "bruit.md").write_text("bruit bruit", encoding="utf-8")
-    return construire_index(docs, embed_mots, taille=10, chevauchement=0)
-
-
-def test_chercher_rend_le_document_le_plus_proche_en_premier(petit_index: Index):
-    resultats = chercher("vibration vibration", petit_index, embed_mots, k=3)
-    assert resultats[0]["source"] == "vibration.md"
-    assert resultats[0]["score"] > resultats[1]["score"]
-    scores = [resultat["score"] for resultat in resultats]
-    assert scores == sorted(scores, reverse=True)
-
-
-def test_chercher_respecte_k(petit_index: Index):
-    assert len(chercher("huile", petit_index, embed_mots, k=2)) == 2
-    assert len(chercher("huile", petit_index, embed_mots, k=10)) == 3
-
-
-def test_chercher_refuse_k_nul_ou_negatif(petit_index: Index):
-    with pytest.raises(ValueError, match="k > 0"):
-        chercher("huile", petit_index, embed_mots, k=0)
-
-
-# --- évaluation ------------------------------------------------------------------
-
-
-def test_charger_questions_lit_le_fichier_du_tp():
-    chemin = Path(__file__).resolve().parent.parent / "rag_eval" / "questions.jsonl"
-    questions = charger_questions(chemin)
-    assert len(questions) == 15
-    assert all({"question", "source"} <= set(question) for question in questions)
-
-
-def test_le_corpus_du_tp_contient_17_documents_non_vides():
-    corpus = Path(__file__).resolve().parent.parent / "corpus"
-    documents = sorted(corpus.glob("*.md"))
-    assert len(documents) == 17
-    assert all(document.read_text(encoding="utf-8").strip() for document in documents)
-
-
-def test_les_questions_referencent_des_documents_du_corpus():
-    racine = Path(__file__).resolve().parent.parent
-    questions = charger_questions(racine / "rag_eval" / "questions.jsonl")
-    sources = {document.name for document in (racine / "corpus").glob("*.md")}
-    assert all(question["source"] in sources for question in questions)
-
-
-def test_messages_du_tp_contient_5_messages():
-    racine = Path(__file__).resolve().parent.parent
-    lignes = (racine / "messages.txt").read_text(encoding="utf-8").splitlines()
-    assert len([ligne for ligne in lignes if ligne.strip()]) == 5
-
-
-def test_charger_questions_refuse_un_fichier_vide(tmp_path: Path):
-    vide = tmp_path / "questions.jsonl"
-    vide.write_text("", encoding="utf-8")
-    with pytest.raises(ValueError, match="Aucune question"):
-        charger_questions(vide)
-
-
-def test_charger_questions_refuse_une_ligne_incomplete(tmp_path: Path):
-    incomplet = tmp_path / "questions.jsonl"
-    incomplet.write_text('{"question": "où ?"}\n', encoding="utf-8")
-    with pytest.raises(ValueError, match="incomplète"):
-        charger_questions(incomplet)
-
-
-def test_evaluer_compte_les_bonnes_reponses(petit_index: Index):
-    questions = [
-        {"question": "vibration forte", "source": "vibration.md"},
-        {"question": "bruit", "source": "bruit.md"},
-        {"question": "chaleur", "source": "absent.md"},
-    ]
-    resultat = evaluer(questions, petit_index, embed_mots, k=2)
-    assert resultat["total"] == 3
-    assert resultat["trouvees"] == 2
-    assert resultat["hit"] == pytest.approx(2 / 3)
-    assert resultat["ratees"] == ["chaleur"]
-
-
-def test_evaluer_avec_k_1_est_plus_strict_que_k_3(petit_index: Index):
-    questions = [
-        {"question": "bruit", "source": "bruit.md"},
-        {"question": "huile pression", "source": "huile.md"},
-    ]
-    assert evaluer(questions, petit_index, embed_mots, k=1)["hit"] == 1.0
-    assert evaluer(questions, petit_index, embed_mots, k=3)["hit"] == 1.0
-
-
-# --- lignes de commande ----------------------------------------------------------
-
-
-def test_main_index_construit_puis_repond_a_une_question(monkeypatch, tmp_path: Path, capsys):
-    corpus = tmp_path / "corpus"
-    corpus.mkdir()
-    (corpus / "procedure_vibration.md").write_text(
-        "vibration " * 20 + "arrêt immédiat au-delà de 11 mm/s", encoding="utf-8"
-    )
-    index_dir = tmp_path / "index"
-    monkeypatch.setenv("MAINTAI_CORPUS_DIR", str(corpus))
-    monkeypatch.setenv("MAINTAI_INDEX_DIR", str(index_dir))
-    monkeypatch.setattr(module_index, "ollama_embed", embed_mots)
-
-    assert module_index.main(["--taille", "10", "--chevauchement", "0"]) == 0
-    assert "morceaux de 10 mots" in capsys.readouterr().out
-    assert (index_dir / "vecteurs.npy").exists()
-
-    assert module_index.main(["--question", "vibration", "-k", "1"]) == 0
-    sortie = capsys.readouterr().out
-    assert "procedure_vibration.md" in sortie
-
-
-def test_main_evaluate_affiche_hit_et_questions_ratees(monkeypatch, tmp_path: Path, capsys):
-    corpus = tmp_path / "corpus"
-    corpus.mkdir()
-    (corpus / "vibration.md").write_text("vibration vibration", encoding="utf-8")
-    (corpus / "bruit.md").write_text("bruit bruit", encoding="utf-8")
-    eval_dir = tmp_path / "eval"
-    eval_dir.mkdir()
-    (eval_dir / "questions.jsonl").write_text(
-        json.dumps({"question": "vibration", "source": "vibration.md"})
-        + "\n"
-        + json.dumps({"question": "chaleur", "source": "absent.md"})
-        + "\n",
-        encoding="utf-8",
-    )
-    index_dir = tmp_path / "index"
-    index = construire_index(corpus, embed_mots, taille=10, chevauchement=0)
-    index.enregistrer(index_dir)
-
-    monkeypatch.setenv("MAINTAI_INDEX_DIR", str(index_dir))
-    monkeypatch.setenv("MAINTAI_EVAL_DIR", str(eval_dir))
-    monkeypatch.setattr(module_evaluate, "ollama_embed", embed_mots)
-
-    assert module_evaluate.main(["-k", "1"]) == 0
-    sortie = capsys.readouterr().out
-    assert "hit@1 = 0.50 (1/2 questions)" in sortie
-    assert "ratée : chaleur" in sortie
+def test_chaque_question_de_test_a_sa_reponse_dans_son_document():
+    questions = charger_questions()
+    assert len(questions) >= 10
+    for q in questions:
+        texte = (ROOT / "corpus" / q["source"]).read_text(encoding="utf-8").lower()
+        assert q["attendu"].lower() in texte, q["question"]

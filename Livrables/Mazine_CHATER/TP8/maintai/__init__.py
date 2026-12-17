@@ -1,3 +1,3 @@
-"""MaintAI - TP8 : un LLM local et une recherche documentaire par le sens."""
+"""MaintAI : prédiction de panne à partir de relevés de capteurs."""
 
-__version__ = "0.8.0"
+__version__ = "0.6.0"

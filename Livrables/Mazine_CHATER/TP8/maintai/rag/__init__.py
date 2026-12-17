@@ -1,1 +1,1 @@
-"""Recherche documentaire par le sens : index, évaluation, découpage."""
+"""Recherche par le sens dans les documents de maintenance (TP8)."""

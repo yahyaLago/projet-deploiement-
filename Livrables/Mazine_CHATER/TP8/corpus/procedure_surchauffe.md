@@ -1,17 +1,15 @@
-# Procédure : surchauffe
+# Procédure : température excessive
 
-La température de surface se mesure avec un thermomètre infrarouge sur le carter du moteur ou du réducteur, après dix minutes de fonctionnement stable. On note la valeur et l'heure dans le registre.
+La température est relevée sur le carter du moteur, en degrés Celsius.
 
-## Seuils de température
-
-- Jusqu'à 70 °C : fonctionnement normal.
-- Entre 70 et 85 °C : surveillance toutes les trente minutes, améliorer la ventilation et vérifier le lubrifiant. La machine reste en service sur décision du responsable.
-- Au-delà de 85 °C : arrêt immédiat de la machine, puis consignation et recherche de la cause.
+## Seuils
+Jusqu'à 70 °C, la machine fonctionne normalement. Entre 70 et 85 °C, réduire la charge et surveiller l'évolution toutes les quinze minutes. Au-delà de 85 °C, arrêter la machine : le bobinage du moteur risque de se dégrader et l'huile perd ses propriétés.
 
 ## Causes fréquentes
+- Ventilation obstruée : grilles encrassées par la poussière ou les copeaux.
+- Charge trop élevée pendant une longue durée.
+- Manque de lubrification des roulements.
+- Température ambiante élevée en été, en particulier dans le hall B.
 
-Un filtre de refroidissement colmaté, un niveau d'huile insuffisant, une surcharge prolongée ou une ventilation obstruée par les poussières font monter la température. Ne jamais ajouter d'huile sur un moteur encore chaud et ne jamais ouvrir un carter brûlant sans protection.
-
-## Remise en service
-
-Nettoyer les échangeurs, contrôler le niveau d'huile, vérifier que la sonde de température n'est pas défectueuse. Relancer la machine et confirmer que la température reste sous 70 °C pendant un cycle complet.
+## Après l'arrêt
+Laisser refroidir au moins trente minutes avant d'ouvrir les capots. Nettoyer les grilles de ventilation, contrôler le niveau d'huile, puis redémarrer à vide et suivre la température pendant une heure.

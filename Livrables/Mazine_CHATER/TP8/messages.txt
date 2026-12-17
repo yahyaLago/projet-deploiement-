@@ -1,5 +1,5 @@
 la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin
+Compresseur C2 : bruit métallique au démarrage, rien d'urgent
+fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine
+convoyeur 4 à l'arrêt complet, la ligne est bloquée
 pompe P7 un peu chaude (62 degrés) mais tourne normalement
-fuite d'huile sous la presse hydraulique, ça coule au sol près du flexible
-le convoyeur C2 fait un bruit bizarre et siffle quand il démarre
-urgence : le moteur du compresseur C1 est à l'arrêt, le disjoncteur a sauté

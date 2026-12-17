@@ -1,13 +1,12 @@
-# Notice : convoyeur à bande CB-2
+# Notice : convoyeur à bande CB-12 (convoyeurs 1 à 6)
 
-Le convoyeur à bande CB-2 transporte les pièces usinées entre la presse et le poste de contrôle. La vitesse maximale de la bande est de 1,2 m/s et la charge maximale admissible est de 80 kg/m.
+## Description
+Convoyeur à bande de 12 mètres, motoréducteur de 4 kW, bande en caoutchouc renforcé.
 
-## Réglages
+## Entretien
+- Chaque jour : vérifier le centrage de la bande et l'absence de déchets sous les rouleaux.
+- Chaque mois : contrôler la tension de la bande et l'usure des racleurs.
+- Toutes les 6 000 heures : vidange du réducteur.
 
-- Tension de la courroie : flèche de 15 à 20 mm au milieu du brin supérieur.
-- Vitesse nominale : 0,8 m/s.
-- L'alignement des rouleaux se contrôle tous les trimestres.
-
-## Sécurité et pannes
-
-Si le moteur ne tourne pas, vérifier d'abord l'arrêt d'urgence, puis le disjoncteur et le capteur de vitesse. Un bruit de sifflement au démarrage vient souvent d'une courroie trop tendue ou d'un roulement sec. Ne jamais monter sur la bande pendant le fonctionnement : consigner le convoyeur avant de retirer un objet coincé.
+## Arrêt complet de la bande
+Si la bande s'arrête alors que le moteur tourne, l'accouplement ou la bande ont glissé. Si le moteur ne tourne pas, vérifier d'abord l'arrêt d'urgence à câble le long du convoyeur, puis le disjoncteur moteur. Un convoyeur à l'arrêt bloque toute la ligne : prévenir immédiatement le chef d'équipe.

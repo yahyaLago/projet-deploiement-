@@ -1,0 +1,323 @@
+{
+  "messages": [
+    "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+    "Compresseur C2 : bruit métallique au démarrage, rien d'urgent",
+    "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine",
+    "convoyeur 4 à l'arrêt complet, la ligne est bloquée",
+    "pompe P7 un peu chaude (62 degrés) mais tourne normalement"
+  ],
+  "avec_schema": [
+    {
+      "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+      "valide": true,
+      "sortie": {
+        "machine": "la presse 3",
+        "symptome": "vibration",
+        "urgence": 3,
+        "temperature_c": 85.0
+      },
+      "secondes": 18.5
+    },
+    {
+      "message": "Compresseur C2 : bruit métallique au démarrage, rien d'urgent",
+      "valide": true,
+      "sortie": {
+        "machine": "Compresseur C2",
+        "symptome": "bruit",
+        "urgence": 1,
+        "temperature_c": null
+      },
+      "secondes": 3.6
+    },
+    {
+      "message": "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine",
+      "valide": true,
+      "sortie": {
+        "machine": "T1",
+        "symptome": "fuite",
+        "urgence": 2,
+        "temperature_c": null
+      },
+      "secondes": 3.5
+    },
+    {
+      "message": "convoyeur 4 à l'arrêt complet, la ligne est bloquée",
+      "valide": true,
+      "sortie": {
+        "machine": "Convoyeur 4",
+        "symptome": "arret",
+        "urgence": 3,
+        "temperature_c": null
+      },
+      "secondes": 3.8
+    },
+    {
+      "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement",
+      "valide": true,
+      "sortie": {
+        "machine": "Pompe P7",
+        "symptome": "autre",
+        "urgence": 2,
+        "temperature_c": 62.0
+      },
+      "secondes": 4.1
+    }
+  ],
+  "sans_schema": [
+    {
+      "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin",
+      "brut": "```json\n{\n  \"machine\": \"la presse 3\",\n  \"symptome\": \"chauffe, 85 °C, et vibre fort depuis ce matin\",\n  \"urgence\": 3,\n  \"temperature_c\": 85\n}\n```",
+      "nettoye": "{\n  \"machine\": \"la presse 3\",\n  \"symptome\": \"chauffe, 85 °C, et vibre fort depuis ce matin\",\n  \"urgence\": 3,\n  \"temperature_c\": 85\n}",
+      "valide_apres_nettoyage": false,
+      "secondes": 3.5
+    },
+    {
+      "message": "Compresseur C2 : bruit métallique au démarrage, rien d'urgent",
+      "brut": "```json\n{\n  \"machine\": \"Compresseur C2\",\n  \"symptom\": \"bruit métallique au démarrage\",\n  \"urgency\": 1,\n  \"temperature_c\": null\n}\n```",
+      "nettoye": "{\n  \"machine\": \"Compresseur C2\",\n  \"symptom\": \"bruit métallique au démarrage\",\n  \"urgency\": 1,\n  \"temperature_c\": null\n}",
+      "valide_apres_nettoyage": false,
+      "secondes": 3.5
+    },
+    {
+      "message": "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine",
+      "brut": "```json\n{\n  \"machine\": \"T1\",\n  \"symptom\": \"fuite d'huile\",\n  \"urgency\": 2,\n  \"temperature_c\": null\n}\n```",
+      "nettoye": "{\n  \"machine\": \"T1\",\n  \"symptom\": \"fuite d'huile\",\n  \"urgency\": 2,\n  \"temperature_c\": null\n}",
+      "valide_apres_nettoyage": false,
+      "secondes": 3.6
+    },
+    {
+      "message": "convoyeur 4 à l'arrêt complet, la ligne est bloquée",
+      "brut": "```json\n{\n  \"machine\": \"Convoyeur 4\",\n  \"symptom\": \"Arrêt complet\",\n  \"urgency\": 3,\n  \"temperature_c\": null\n}\n```",
+      "nettoye": "{\n  \"machine\": \"Convoyeur 4\",\n  \"symptom\": \"Arrêt complet\",\n  \"urgency\": 3,\n  \"temperature_c\": null\n}",
+      "valide_apres_nettoyage": false,
+      "secondes": 3.4
+    },
+    {
+      "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement",
+      "brut": "```json\n{\n  \"machine\": \"Pompe P7\",\n  \"symptom\": \"chaude\",\n  \"urgency\": 2,\n  \"temperature_c\": 62\n}\n```",
+      "nettoye": "{\n  \"machine\": \"Pompe P7\",\n  \"symptom\": \"chaude\",\n  \"urgency\": 2,\n  \"temperature_c\": 62\n}",
+      "valide_apres_nettoyage": false,
+      "secondes": 3.4
+    }
+  ],
+  "extraire_sans_schema_premier_message": {
+    "valide": false,
+    "erreur": "Le LLM n'a pas produit de JSON valide",
+    "secondes": 7.1
+  },
+  "temperature": {
+    "0": {
+      "essais": [
+        {
+          "brut": "{\n\n  \"machine\": \"la presse 3\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 4.1
+        },
+        {
+          "brut": "{\n\n  \"machine\": \"la presse 3\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 3.7
+        },
+        {
+          "brut": "{\n\n  \"machine\": \"la presse 3\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 3.9
+        },
+        {
+          "brut": "{\n\n  \"machine\": \"la presse 3\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 3.8
+        },
+        {
+          "brut": "{\n\n  \"machine\": \"la presse 3\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 3.7
+        }
+      ],
+      "distinctes": 1,
+      "reponses": [
+        "{\n\n  \"machine\": \"la presse 3\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}"
+      ]
+    },
+    "1": {
+      "essais": [
+        {
+          "brut": "{\n\n  \"machine\": \"la presse 3\",\n\n  \"symptome\": \"autre\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 3.8
+        },
+        {
+          "brut": "{\n\n  \"machine\": \"machine\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 2,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 3.5
+        },
+        {
+          "brut": "{\n\n  \"machine\": \"pression 3\",\n\n  \"symptome\": \"surchauffe\",\n\n  \"urgence\": 2,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 3.8
+        },
+        {
+          "brut": "{\n\n  \"machine\": \"chauffage\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 3.8
+        },
+        {
+          "brut": "{\n\n  \"machine\": \"Presse 3\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+          "secondes": 4.2
+        }
+      ],
+      "distinctes": 5,
+      "reponses": [
+        "{\n\n  \"machine\": \"la presse 3\",\n\n  \"symptome\": \"autre\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+        "{\n\n  \"machine\": \"machine\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 2,\n\n  \"temperature_c\": 85\n\n}",
+        "{\n\n  \"machine\": \"pression 3\",\n\n  \"symptome\": \"surchauffe\",\n\n  \"urgence\": 2,\n\n  \"temperature_c\": 85\n\n}",
+        "{\n\n  \"machine\": \"chauffage\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}",
+        "{\n\n  \"machine\": \"Presse 3\",\n\n  \"symptome\": \"vibration\",\n\n  \"urgence\": 3,\n\n  \"temperature_c\": 85\n\n}"
+      ]
+    }
+  },
+  "multi_symptomes": {
+    "schema_sans_limite": {
+      "items": {
+        "enum": [
+          "surchauffe",
+          "vibration",
+          "bruit",
+          "fuite",
+          "arret",
+          "autre"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Symptomes",
+      "type": "array"
+    },
+    "schema_borne": {
+      "items": {
+        "enum": [
+          "surchauffe",
+          "vibration",
+          "bruit",
+          "fuite",
+          "arret",
+          "autre"
+        ],
+        "type": "string"
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Symptomes",
+      "type": "array"
+    },
+    "sans_limite_flux_5s": [
+      {
+        "termine": false,
+        "secondes": 5.0,
+        "caracteres": 452,
+        "occurrences_fuite": 43,
+        "debut": "{\n  \"machine\": \"la presse 3\",\n  \"symptomes\": [\"vibration\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\",",
+        "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin"
+      },
+      {
+        "termine": true,
+        "secondes": 3.1,
+        "caracteres": 118,
+        "occurrences_fuite": 0,
+        "debut": "{\n  \"machine\": \"Compresseur C2\",\n  \"symptomes\": [\"bruit\", \"bruit\", \"bruit\"],\n  \"urgence\": 1,\n  \"temperature_c\": null\n}",
+        "message": "Compresseur C2 : bruit métallique au démarrage, rien d'urgent"
+      },
+      {
+        "termine": true,
+        "secondes": 3.8,
+        "caracteres": 178,
+        "occurrences_fuite": 11,
+        "debut": "{\n  \"machine\": \"T1\",\n  \"symptomes\": [\"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\", \"fuite\"],\n  \"urgence\": 3,\n  \"temperature_c\": null\n}",
+        "message": "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine"
+      },
+      {
+        "termine": false,
+        "secondes": 5.0,
+        "caracteres": 677,
+        "occurrences_fuite": 0,
+        "debut": "{\n  \"machine\": \"Convoyeur 4\",\n  \"symptomes\": [\"arret\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"bruit\", \"br",
+        "message": "convoyeur 4 à l'arrêt complet, la ligne est bloquée"
+      },
+      {
+        "termine": true,
+        "secondes": 3.4,
+        "caracteres": 101,
+        "occurrences_fuite": 0,
+        "debut": "{\n  \"machine\": \"Pompe P7\",\n  \"symptomes\": [\"autre\", \"autre\"],\n  \"urgence\": 2,\n  \"temperature_c\": 62\n}",
+        "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement"
+      }
+    ],
+    "avec_max_length_3": [
+      {
+        "valide": true,
+        "sortie": {
+          "machine": "la presse 3",
+          "symptomes": [
+            "vibration",
+            "fuite",
+            "fuite"
+          ],
+          "urgence": 3,
+          "temperature_c": 85.0
+        },
+        "secondes": 3.3,
+        "message": "la presse 3 chauffe, 85 °C, et vibre fort depuis ce matin"
+      },
+      {
+        "valide": true,
+        "sortie": {
+          "machine": "Compresseur C2",
+          "symptomes": [
+            "bruit",
+            "bruit",
+            "bruit"
+          ],
+          "urgence": 1,
+          "temperature_c": null
+        },
+        "secondes": 3.2,
+        "message": "Compresseur C2 : bruit métallique au démarrage, rien d'urgent"
+      },
+      {
+        "valide": true,
+        "sortie": {
+          "machine": "T1",
+          "symptomes": [
+            "fuite",
+            "fuite",
+            "fuite"
+          ],
+          "urgence": 2,
+          "temperature_c": null
+        },
+        "secondes": 3.2,
+        "message": "fuite d'huile sous le tour T1, la flaque grandit, j'ai arrêté la machine"
+      },
+      {
+        "valide": true,
+        "sortie": {
+          "machine": "Convoyeur 4",
+          "symptomes": [
+            "arret",
+            "bruit",
+            "bruit"
+          ],
+          "urgence": 2,
+          "temperature_c": null
+        },
+        "secondes": 3.4,
+        "message": "convoyeur 4 à l'arrêt complet, la ligne est bloquée"
+      },
+      {
+        "valide": true,
+        "sortie": {
+          "machine": "Pompe P7",
+          "symptomes": [
+            "autre",
+            "autre"
+          ],
+          "urgence": 2,
+          "temperature_c": 62.0
+        },
+        "secondes": 3.2,
+        "message": "pompe P7 un peu chaude (62 degrés) mais tourne normalement"
+      }
+    ]
+  }
+}
