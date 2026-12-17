@@ -146,3 +146,25 @@ jobs:
           python -m maintai.train
       - name: Lancer les tests du TP9 (hors ligne, sans Ollama)
         run: pytest
+
+  # TP9 de Wenn Bouka : les mêmes étapes que le ci.yml du starter, dans un job à part,
+  # pour ne pas remplacer les vérifications des TP7 et TP8. Pas d'Ollama : faux LLM, faux embedding.
+  tp9-wenn:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Livrables/Bouka_WENN/TP9
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: Livrables/Bouka_WENN/TP9/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pip install -e .
+      - run: ruff check maintai tests ui scripts
+      - run: python -m maintai.dataset
+      - run: python -m maintai.train
+      - run: python -m pytest
+      - run: docker build -t maintai:tp9 .
