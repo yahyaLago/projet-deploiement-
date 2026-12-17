@@ -193,6 +193,7 @@ maintai/            code du projet
   rag/index.py      découper, indexer, chercher par le sens (TP8)
   rag/evaluate.py   hit@k sur le jeu de questions de test (TP8)
   rag/answer.py     répondre à partir des documents, avec les sources (TP9)
+scripts/mesures.py  les mesures du TP9 avec Ollama, écrites dans COMPTE_RENDU.md (TP9)
 corpus/             les documents de maintenance (notices, procédures, rapports) (TP8)
 rag_eval/           les questions de test et leur réponse attendue (TP8), les questions hors corpus (TP9)
 web/                client web HTML/JS (TP2)
