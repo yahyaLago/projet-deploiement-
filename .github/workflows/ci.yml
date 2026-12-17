@@ -1,4 +1,4 @@
-# Intégration continue de MaintAI (TP7).
+# Intégration continue de MaintAI (TP7 à la racine ; TP8 et TP9 dans leurs jobs dédiés).
 # GitHub ne lit ce fichier qu'à la racine du dépôt : .github/workflows/ci.yml
 # À chaque push sur main et à chaque pull request : lint, entraînement, tests, image Docker.
 # À chaque tag v* (v0.5.0, v0.5.1...) : l'image est en plus publiée sur ghcr.io.
@@ -93,8 +93,8 @@ jobs:
           docker push "$IMAGE"
           echo "Image publiée : $IMAGE"
 
-  # TP8 : les tests remplacent Ollama par un faux LLM et un faux embedder.
-  # Aucun serveur n'est nécessaire sur la machine de GitHub.
+  # TP8 : le projet complet du starter, testé hors ligne (faux LLM et faux embedder).
+  # Aucun serveur Ollama n'est nécessaire sur la machine de GitHub.
   tp8:
     runs-on: ubuntu-latest
     defaults:
@@ -107,12 +107,42 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: Livrables/Mazine_CHATER/TP8/requirements.txt
-
-      - name: Installer les bibliothèques du TP8
-        run: pip install -r requirements.txt
-
+      - name: Installer les bibliothèques puis le package (TP8)
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
       - name: Vérifier le style (TP8)
-        run: ruff check maintai tests scripts
-
+        run: ruff check maintai tests ui exos
+      - name: Générer les données puis entraîner le modèle (TP8)
+        run: |
+          python -m maintai.dataset
+          python -m maintai.train
       - name: Lancer les tests du TP8 (hors ligne, sans Ollama)
+        run: pytest
+
+  # TP9 : assistant RAG, rôles et défense contre l'injection de consigne.
+  # Les tests remplacent Ollama par un faux LLM et un faux embedder.
+  tp9:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Livrables/Mazine_CHATER/TP9
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: Livrables/Mazine_CHATER/TP9/requirements.txt
+      - name: Installer les bibliothèques puis le package (TP9)
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+      - name: Vérifier le style (TP9)
+        run: ruff check maintai tests ui
+      - name: Générer les données puis entraîner le modèle (TP9)
+        run: |
+          python -m maintai.dataset
+          python -m maintai.train
+      - name: Lancer les tests du TP9 (hors ligne, sans Ollama)
         run: pytest

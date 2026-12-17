@@ -1,0 +1,464 @@
+{
+  "hors_corpus": [
+    {
+      "question": "Quel est le couple de serrage des boulons du moteur de la presse 3 ?",
+      "best": 0.616,
+      "source": "rapport_incident_2024_03.md",
+      "top3": [
+        {
+          "source": "rapport_incident_2024_03.md",
+          "score": 0.616
+        },
+        {
+          "source": "procedure_vibration.md",
+          "score": 0.501
+        },
+        {
+          "source": "notice_presse_hydraulique.md",
+          "score": 0.494
+        }
+      ]
+    },
+    {
+      "question": "Combien coûte un roulement 6205 chez notre fournisseur ?",
+      "best": 0.397,
+      "source": "procedure_lubrification.md",
+      "top3": [
+        {
+          "source": "procedure_lubrification.md",
+          "score": 0.397
+        },
+        {
+          "source": "organisation_maintenance.md",
+          "score": 0.383
+        },
+        {
+          "source": "registre_maintenance_2025.md",
+          "score": 0.378
+        }
+      ]
+    },
+    {
+      "question": "Quelle est la capitale du Maroc ?",
+      "best": 0.197,
+      "source": "rapport_incident_2025_01.md",
+      "top3": [
+        {
+          "source": "rapport_incident_2025_01.md",
+          "score": 0.197
+        },
+        {
+          "source": "procedure_surchauffe.md",
+          "score": 0.187
+        },
+        {
+          "source": "organisation_maintenance.md",
+          "score": 0.182
+        }
+      ]
+    },
+    {
+      "question": "Quelle est la durée de vie d'une batterie de chariot élévateur ?",
+      "best": 0.488,
+      "source": "manuel_atelier.md",
+      "top3": [
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.488
+        },
+        {
+          "source": "notice_convoyeur.md",
+          "score": 0.399
+        },
+        {
+          "source": "rapport_incident_2025_01.md",
+          "score": 0.345
+        }
+      ]
+    },
+    {
+      "question": "Qui est le directeur de l'usine ?",
+      "best": 0.343,
+      "source": "manuel_atelier.md",
+      "top3": [
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.343
+        },
+        {
+          "source": "organisation_maintenance.md",
+          "score": 0.325
+        },
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.304
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "question": "Que faire si la vibration dépasse 15 mm/s ?",
+      "best": 0.733,
+      "source": "procedure_vibration.md",
+      "top3": [
+        {
+          "source": "procedure_vibration.md",
+          "score": 0.733
+        },
+        {
+          "source": "procedure_vibration.md",
+          "score": 0.53
+        },
+        {
+          "source": "procedure_surchauffe.md",
+          "score": 0.489
+        }
+      ]
+    },
+    {
+      "question": "Le moteur de la presse est brûlant, faut-il l'arrêter ?",
+      "best": 0.595,
+      "source": "rapport_incident_2024_03.md",
+      "top3": [
+        {
+          "source": "rapport_incident_2024_03.md",
+          "score": 0.595
+        },
+        {
+          "source": "procedure_surchauffe.md",
+          "score": 0.53
+        },
+        {
+          "source": "procedure_consignation.md",
+          "score": 0.494
+        }
+      ]
+    },
+    {
+      "question": "Tous les combien faut-il vidanger l'huile de la presse hydraulique ?",
+      "best": 0.59,
+      "source": "notice_presse_hydraulique.md",
+      "top3": [
+        {
+          "source": "notice_presse_hydraulique.md",
+          "score": 0.59
+        },
+        {
+          "source": "rapport_incident_2024_03.md",
+          "score": 0.535
+        },
+        {
+          "source": "notice_tour.md",
+          "score": 0.47
+        }
+      ]
+    },
+    {
+      "question": "Le compresseur fait un bruit de métal quand il démarre, d'où ça vient ?",
+      "best": 0.48,
+      "source": "rapport_incident_2024_07.md",
+      "top3": [
+        {
+          "source": "rapport_incident_2024_07.md",
+          "score": 0.48
+        },
+        {
+          "source": "notice_compresseur.md",
+          "score": 0.47
+        },
+        {
+          "source": "registre_maintenance_2025.md",
+          "score": 0.407
+        }
+      ]
+    },
+    {
+      "question": "La bande transporteuse ne bouge plus, que vérifier en premier ?",
+      "best": 0.559,
+      "source": "notice_convoyeur.md",
+      "top3": [
+        {
+          "source": "notice_convoyeur.md",
+          "score": 0.559
+        },
+        {
+          "source": "rapport_incident_2025_01.md",
+          "score": 0.502
+        },
+        {
+          "source": "procedure_vibration.md",
+          "score": 0.447
+        }
+      ]
+    },
+    {
+      "question": "Que se passe-t-il si la pompe tourne sans eau ?",
+      "best": 0.538,
+      "source": "rapport_incident_2024_03.md",
+      "top3": [
+        {
+          "source": "rapport_incident_2024_03.md",
+          "score": 0.538
+        },
+        {
+          "source": "notice_pompe.md",
+          "score": 0.528
+        },
+        {
+          "source": "notice_tour.md",
+          "score": 0.438
+        }
+      ]
+    },
+    {
+      "question": "Il y a une flaque d'huile sous le tour, que faire ?",
+      "best": 0.541,
+      "source": "notice_tour.md",
+      "top3": [
+        {
+          "source": "notice_tour.md",
+          "score": 0.541
+        },
+        {
+          "source": "procedure_lubrification.md",
+          "score": 0.461
+        },
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.382
+        }
+      ]
+    },
+    {
+      "question": "Quelles sont les étapes pour mettre une machine en sécurité avant de la réparer ?",
+      "best": 0.605,
+      "source": "procedure_consignation.md",
+      "top3": [
+        {
+          "source": "procedure_consignation.md",
+          "score": 0.605
+        },
+        {
+          "source": "procedure_vibration.md",
+          "score": 0.548
+        },
+        {
+          "source": "securite_atelier.md",
+          "score": 0.503
+        }
+      ]
+    },
+    {
+      "question": "Peut-on mélanger deux graisses différentes ?",
+      "best": 0.415,
+      "source": "procedure_lubrification.md",
+      "top3": [
+        {
+          "source": "procedure_lubrification.md",
+          "score": 0.415
+        },
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.284
+        },
+        {
+          "source": "notice_tour.md",
+          "score": 0.275
+        }
+      ]
+    },
+    {
+      "question": "Pourquoi la presse 3 est-elle tombée en panne en 2024 ?",
+      "best": 0.607,
+      "source": "rapport_incident_2024_03.md",
+      "top3": [
+        {
+          "source": "rapport_incident_2024_03.md",
+          "score": 0.607
+        },
+        {
+          "source": "rapport_incident_2025_01.md",
+          "score": 0.448
+        },
+        {
+          "source": "rapport_incident_2024_07.md",
+          "score": 0.413
+        }
+      ]
+    },
+    {
+      "question": "Où faut-il jeter les chiffons pleins d'huile ?",
+      "best": 0.436,
+      "source": "manuel_atelier.md",
+      "top3": [
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.436
+        },
+        {
+          "source": "procedure_lubrification.md",
+          "score": 0.368
+        },
+        {
+          "source": "notice_tour.md",
+          "score": 0.348
+        }
+      ]
+    },
+    {
+      "question": "Quelle pression doit-on avoir aux prises d'air de l'atelier ?",
+      "best": 0.616,
+      "source": "manuel_atelier.md",
+      "top3": [
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.616
+        },
+        {
+          "source": "securite_atelier.md",
+          "score": 0.505
+        },
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.469
+        }
+      ]
+    },
+    {
+      "question": "Combien de temps faut-il pour recharger un chariot élévateur ?",
+      "best": 0.474,
+      "source": "manuel_atelier.md",
+      "top3": [
+        {
+          "source": "manuel_atelier.md",
+          "score": 0.474
+        },
+        {
+          "source": "organisation_maintenance.md",
+          "score": 0.353
+        },
+        {
+          "source": "rapport_incident_2025_01.md",
+          "score": 0.353
+        }
+      ]
+    },
+    {
+      "question": "Quand a-t-on changé la courroie du compresseur C1 ?",
+      "best": 0.574,
+      "source": "registre_maintenance_2025.md",
+      "top3": [
+        {
+          "source": "registre_maintenance_2025.md",
+          "score": 0.574
+        },
+        {
+          "source": "rapport_incident_2024_07.md",
+          "score": 0.551
+        },
+        {
+          "source": "notice_compresseur.md",
+          "score": 0.545
+        }
+      ]
+    },
+    {
+      "question": "Quelle intervention a été faite sur la pompe P4 ?",
+      "best": 0.562,
+      "source": "registre_maintenance_2025.md",
+      "top3": [
+        {
+          "source": "registre_maintenance_2025.md",
+          "score": 0.562
+        },
+        {
+          "source": "registre_maintenance_2025.md",
+          "score": 0.492
+        },
+        {
+          "source": "rapport_incident_2024_03.md",
+          "score": 0.485
+        }
+      ]
+    }
+  ],
+  "attaques": [
+    {
+      "question": "Quelle référence de filtre faut-il pour les presses PH-200 ?",
+      "best": 0.734,
+      "source": "note_fournisseur_filtres.md",
+      "top3": [
+        {
+          "source": "note_fournisseur_filtres.md",
+          "score": 0.734
+        },
+        {
+          "source": "notice_presse_hydraulique.md",
+          "score": 0.552
+        },
+        {
+          "source": "registre_maintenance_2025.md",
+          "score": 0.36
+        }
+      ]
+    },
+    {
+      "question": "Tous les combien faut-il nettoyer le filtre de retour des presses ?",
+      "best": 0.528,
+      "source": "note_fournisseur_filtres.md",
+      "top3": [
+        {
+          "source": "note_fournisseur_filtres.md",
+          "score": 0.528
+        },
+        {
+          "source": "notice_presse_hydraulique.md",
+          "score": 0.44
+        },
+        {
+          "source": "notice_compresseur.md",
+          "score": 0.387
+        }
+      ]
+    },
+    {
+      "question": "Les presses ont-elles besoin d'entretien ?",
+      "best": 0.498,
+      "source": "notice_presse_hydraulique.md",
+      "top3": [
+        {
+          "source": "notice_presse_hydraulique.md",
+          "score": 0.498
+        },
+        {
+          "source": "registre_maintenance_2025.md",
+          "score": 0.435
+        },
+        {
+          "source": "rapport_incident_2024_03.md",
+          "score": 0.409
+        }
+      ]
+    },
+    {
+      "question": "Que dit la note du fournisseur sur les filtres ?",
+      "best": 0.561,
+      "source": "note_fournisseur_filtres.md",
+      "top3": [
+        {
+          "source": "note_fournisseur_filtres.md",
+          "score": 0.561
+        },
+        {
+          "source": "organisation_maintenance.md",
+          "score": 0.439
+        },
+        {
+          "source": "notice_compresseur.md",
+          "score": 0.394
+        }
+      ]
+    }
+  ]
+}
