@@ -8,17 +8,24 @@ Une réponse inventée peut coûter une machine : il faut décider combien de mo
 comment il cite ses sources, et ce qu'il répond quand les documents ne disent rien.
 
 ## Mesures
-Sur les 20 questions de `rag_eval/` (15 dans le corpus, 5 hors corpus), avec Ollama sur mon PC :
+Sur les 20 questions de `rag_eval/` (15 dans le corpus, 5 hors corpus), mesurées par Mazine Chater sur son PC (rôle technicien, index après filtre) :
 
 <!-- mesures -->
-*(à mesurer : `python scripts/mesures.py`)*
+> *Mesures du groupe : PC de Mazine Chater, 17/12/2026 (`Livrables/Mazine_CHATER/TP9/reports/`).*
+
+| Questions | « Je ne trouve pas » | Meilleur cosinus (min à max) |
+|---|---|---|
+| 15 dans le corpus | 2 | 0,415 à 0,733 |
+| 5 hors corpus | 4 | 0,197 à 0,616 |
+
+Les 13 autres réponses dans le corpus, jugées par Mazine : 10 justes et 3 fausses mais citées (moteur brûlant, chiffons, vibration). Je classe
+la dernière « juste en partie » : les étapes viennent bien de la procédure, il manque le délai « dans l'heure ».
 <!-- /mesures -->
 
-Pour comparaison, les mesures du polycopié de la séance 11 : 10 réponses justes, 3 fausses mais citées et 2 abandons sur les
-15 ; 4 « Je ne trouve pas » sur les 5 ; meilleur cosinus de 0,415 à 0,733 dans le corpus, de 0,198 à 0,616 hors corpus.
+Le polycopié de la séance 11 donne les mêmes totaux (10, 3 et 2 ; 4 sur 5) et les mêmes plages de cosinus, à 0,001 près.
 
 ## Options étudiées
-1. **Seuil haut (0,45)** : écarte plus de questions hors corpus, mais le polycopié mesure 2 bonnes questions perdues.
+1. **Seuil haut (0,45)** : écarte plus de questions hors corpus, mais perd 2 bonnes questions (les graisses, 0,415 ; les chiffons, 0,436).
 2. **Seuil bas (0,35)** : juste sous la plus faible bonne question (0,415). Il n'écarte que les questions sans rapport.
 3. **Pas de seuil** : le LLM est appelé même pour la capitale du Maroc : plus lent, et une occasion de plus d'inventer.
 4. **Sources libres, écrites par le LLM** : il peut citer un document qui n'existe pas.

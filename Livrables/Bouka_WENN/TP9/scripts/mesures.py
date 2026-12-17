@@ -1,7 +1,7 @@
 """Les mesures du TP9 avec le vrai Ollama, écrites dans COMPTE_RENDU.md et dans l'ADR 008.
 
-Le script demande d'abord les deux prédictions, puis mesure. Il ne remplit que les blocs encore « à mesurer » :
-ce qui a été écrit ou corrigé à la main n'est jamais écrasé.
+Il remplace les blocs « à mesurer » et ceux marqués « Mesures du groupe » (repris de Mazine), tableau des jugements compris.
+Les textes autour des blocs (analyse, ADR) sont à relire ensuite : ils parlent des chiffres précédents.
 
 Usage (Ollama lancé, dans TP9, .venv activé) : python scripts/mesures.py
 """
@@ -23,6 +23,7 @@ COMPTE_RENDU = ROOT / "COMPTE_RENDU.md"
 ADR = ROOT / "docs" / "adr" / "008-reponses-et-citations.md"
 BRUT = ROOT / "rag_eval" / "mesures.json"
 A_MESURER = "*(à mesurer : `python scripts/mesures.py`)*"
+DU_GROUPE = "> *Mesures du groupe"          # chiffres repris de Mazine : remplacés par ceux du PC qui lance le script
 PRIX = "Combien coûte un roulement 6205 ?"
 # Les cinq questions à juger à la main : trois dont la réponse est dans le corpus, deux hors corpus
 A_JUGER = [
@@ -39,7 +40,7 @@ def remplir(chemin: Path, nom: str, contenu: str) -> None:
     texte = chemin.read_text(encoding="utf-8")
     motif = re.compile(rf"(<!-- {nom} -->\n)(.*?)(\n<!-- /{nom} -->)", re.DOTALL)
     m = motif.search(texte)
-    if m is None or A_MESURER not in m.group(2):
+    if m is None or not (A_MESURER in m.group(2) or m.group(2).startswith(DU_GROUPE)):
         print(f"  (bloc {nom} déjà rempli : inchangé)")
         return
     chemin.write_text(texte[:m.start(2)] + contenu + texte[m.end(2):], encoding="utf-8", newline="\n")

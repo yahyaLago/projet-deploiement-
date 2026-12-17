@@ -6,12 +6,18 @@ services:
   api:
     image: ${MAINTAI_IMAGE:?indiquez MAINTAI_IMAGE dans .env}   # l'image publiée par la CI, pas de build
     env_file: .env
+    environment:
+      MAINTAI_LLM_URL: http://host.docker.internal:11434   # TP9 : Ollama tourne sur la machine, pas dans le conteneur
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
     volumes:
       - ./models:/app/models:ro
       - ./data:/app/data:ro
       - ./logs:/app/logs
+      - ./corpus:/app/corpus:ro        # TP9 : les documents
+      - ./index:/app/index             # TP9 : l'index, réécrit par /v1/reindex
     restart: unless-stopped            # redémarre après un plantage ou un redémarrage du PC
 
   ui:
