@@ -223,7 +223,7 @@ ADR rédigé dans `docs/adr/008-reponses-et-citations.md` à partir de nos mesur
 
 Branche, commits, lien de la pull request, état de la CI (verte ?) :
 
-Travail poussé directement sur `main` dans le dépôt partagé du groupe `projet-deploiement-` (pas de PR séparée, comme pour les TP précédents de Mazine). Commits : « TP8 : vrai kit, exercices et compte rendu » et « TP9 : assistant RAG, rôles et défense contre l'injection » (voir `git log --oneline -3`). CI : le workflow racine `.github/workflows/ci.yml` contient les jobs `test` et `image` (TP7), `tp8` et `tp9` (chacun avec `ruff`, entraînement et `pytest` hors ligne dans son dossier) ; état vérifié après le push (voir la conversation / GitHub Actions).
+Travail poussé **directement sur `main`** dans le dépôt partagé du groupe `projet-deploiement-` (pas de PR séparée, comme pour les TP précédents de Mazine). Commits : `dbb1d73` « TP8 : vrai kit, exercices et compte rendu » et `be7376b` « TP9 : assistant RAG, rôles et défense contre l'injection » (voir `git log --oneline -3`). CI : le workflow racine `.github/workflows/ci.yml` contient les jobs `test` et `image` (TP7), `tp8` et `tp9` (chacun avec `ruff`, entraînement et `pytest` hors ligne dans son dossier) ; sur le run GitHub Actions `50058072679` du commit `be7376b`, les **quatre jobs sont verts** : `test` OK, `image` OK, `tp8` OK (79 tests), `tp9` OK (102 tests).
 
 ## 9. Ce qui reste flou
 
