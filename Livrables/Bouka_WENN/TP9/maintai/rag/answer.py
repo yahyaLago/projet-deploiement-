@@ -6,11 +6,11 @@ Usage : python -m maintai.rag.answer "Que faire si la vibration dépasse 15 mm/s
 import argparse
 import sys
 
-from pydantic import BaseModel, Field, ValidationError  # noqa: F401 (sprint 1)
+from pydantic import BaseModel, Field, ValidationError
 
 from maintai.config import get_settings
 from maintai.llm import LLM, ollama
-from maintai.rag.index import Embedder, Index, chercher, ollama_embed  # noqa: F401 (sprint 1)
+from maintai.rag.index import Embedder, Index, chercher, ollama_embed
 
 PAS_TROUVE = "Je ne trouve pas la réponse dans les documents."
 SCORE_MIN = 0.35          # sous ce cosinus, un morceau est trop loin de la question pour être donné au LLM
@@ -28,7 +28,7 @@ class Reponse(BaseModel):
     """Ce que le LLM doit rendre : la réponse et les documents qui la justifient."""
 
     reponse: str = Field(max_length=1000)
-    sources: list[str] = []
+    sources: list[str]          # sans valeur par défaut : obligatoire dans le schéma, donc le LLM le remplit
 
 
 def ollama_reponse(consigne: str) -> str:
@@ -38,23 +38,28 @@ def ollama_reponse(consigne: str) -> str:
 
 def construire_consigne(question: str, morceaux: list[dict]) -> str:
     """Les consignes d'abord, puis chaque morceau entre balises avec sa source, la question à la fin."""
-    # Chaque morceau devient :  <document source="procedure_vibration.md">
-    #                           (le texte du morceau)
-    #                           </document>
-    # Les documents sont séparés par une ligne vide.
-    raise NotImplementedError("TP9 · sprint 1 : construire_consigne")
+    documents = "\n\n".join(
+        f'<document source="{m["source"]}">\n{m["texte"]}\n</document>' for m in morceaux
+    )
+    return f"{CONSIGNES}\n\n{documents}\n\nQuestion du technicien : {question}"
 
 
 def repondre(question: str, index: Index, embed: Embedder, llm: LLM,
              k: int = 3, role: str = "technicien") -> Reponse:
     """Chercher, filtrer les morceaux trop loin, demander au LLM, puis vérifier ses sources."""
-    # 1. chercher les k morceaux (avec le rôle) et garder ceux dont le score atteint SCORE_MIN
-    # 2. aucun morceau : rendre PAS_TROUVE sans appeler le LLM
-    # 3. appeler le LLM avec construire_consigne, lire sa réponse avec Reponse.model_validate_json
-    #    (ValidationError : rendre PAS_TROUVE)
-    # 4. garder seulement les sources qui sont parmi les morceaux donnés, sans doublon
-    # 5. plus aucune source : rendre PAS_TROUVE
-    raise NotImplementedError("TP9 · sprint 1 : repondre")
+    pas_trouve = Reponse(reponse=PAS_TROUVE, sources=[])
+    morceaux = [m for m in chercher(question, index, embed, k, role) if m["score"] >= SCORE_MIN]
+    if not morceaux:
+        return pas_trouve                       # rien d'assez proche : inutile d'appeler le LLM
+    try:
+        rep = Reponse.model_validate_json(llm(construire_consigne(question, morceaux)))
+    except ValidationError:
+        return pas_trouve
+    donnees = {m["source"] for m in morceaux}
+    sources = [src for src in dict.fromkeys(rep.sources) if src in donnees]   # ni inventée, ni en double
+    if not sources or rep.reponse.strip() == PAS_TROUVE:
+        return pas_trouve                       # sans source vérifiable, on ne rend pas la réponse
+    return Reponse(reponse=rep.reponse, sources=sources)
 
 
 def main(argv: list[str] | None = None) -> int:

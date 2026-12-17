@@ -15,12 +15,17 @@ def require_api_key(x_api_key: str | None = Header(default=None)) -> str:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="MAINTAI_API_KEY n'est pas configurée sur le serveur",
         )
-    # TP9 · sprint 2 : si la clé est s.admin_key, rendre "admin" (comparez avec secrets.compare_digest)
-    if x_api_key is not None and secrets.compare_digest(x_api_key, s.api_key):
-        return "technicien"
+    if x_api_key is not None:
+        cle = x_api_key.encode()               # en octets : compare_digest refuse un texte avec des accents
+        if s.admin_key is not None and secrets.compare_digest(cle, s.admin_key.encode()):
+            return "admin"                     # testée d'abord : la clé admin est aussi une clé valide
+        if secrets.compare_digest(cle, s.api_key.encode()):
+            return "technicien"
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Clé API absente ou invalide")
 
 
 def require_admin(role: Annotated[str, Depends(require_api_key)]) -> str:
     """Une clé valide ne suffit pas : il faut la clé admin (403 sinon)."""
-    raise NotImplementedError("TP9 · sprint 2 : require_admin")
+    if role != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Réservé à l'administrateur")
+    return role
