@@ -77,8 +77,9 @@ jobs:
           python -m pip install --upgrade pip
           # Pas de requirements-dev ici : il tire Streamlit/pyarrow (UI) dont
           # le pipeline n'a pas besoin, et dont le melange avec numpy 1.26
-          # est deconseille (voir requirements.txt).
-          pip install -r requirements.txt mlflow==3.18.0 dvc==3.67.1
+          # est deconseille (voir requirements.txt). pyarrow est epingle <18
+          # car les wheels Linux recentes exigent numpy >= 2 (MLflow l'importe).
+          pip install -r requirements.txt mlflow==3.18.0 dvc==3.67.1 "pyarrow<18"
           pip install --no-deps -e .
 
       - name: Configurer un stockage distant local au runner
