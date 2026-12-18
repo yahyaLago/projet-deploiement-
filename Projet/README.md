@@ -28,6 +28,7 @@ score, les briques vues pendant les TP :
 Liens utiles :
 
 - Étude de conception : [`docs/etude-de-conception.md`](docs/etude-de-conception.md)
+- Histoire et workflow complet (but, construction, technologies) : [`docs/histoire-workflow.md`](docs/histoire-workflow.md)
 - Intégration des acquis TP1 à TP9 : [`docs/integration-des-tp.md`](docs/integration-des-tp.md)
 - Décision d'architecture : [`docs/adr/001-assistant-hybride-roles-et-supervision.md`](docs/adr/001-assistant-hybride-roles-et-supervision.md)
 - Jeu de données : AI4I 2020 (UCI, CC BY 4.0), 10 000 cycles, ~3,4 % de pannes
@@ -94,6 +95,7 @@ question hors corpus (recette de tarte aux pommes) **refusée** avec le message
 Projet/
 ├── docs/
 │   ├── etude-de-conception.md    # le livrable demandé
+│   ├── histoire-workflow.md      # but, histoire, workflow et rôle des technologies
 │   ├── integration-des-tp.md     # correspondance TP1-TP9 -> briques du projet
 │   ├── adr/001-...md             # décision : assistant hybride, rôles, supervision
 │   └── fiches/                   # 6 fiches de maintenance (dont 1 réservée admin)
