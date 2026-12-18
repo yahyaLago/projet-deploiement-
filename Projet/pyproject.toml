@@ -2,7 +2,30 @@
 name = "predimaint"
 version = "0.2.0"
 description = "Prediction de panne de machines (AI4I 2020) - API, modele, assistant RAG et interface"
-requires-python = ">=3.10"
+readme = "README.md"
+requires-python = ">=3.11"
+# Versions de reference : requirements*.txt (installation reproductible).
+# Ici, des plages larges pour que le paquet reste installable ailleurs.
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "pydantic>=2.7,<3",
+    "scikit-learn>=1.5,<2",
+    "pandas>=2.2,<3",
+    "numpy>=1.26",
+    "joblib>=1.4,<2",
+    "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+# L'interface Streamlit et le client HTTP, sans scikit-learn.
+ui = ["streamlit>=1.40", "httpx>=0.27,<1"]
+# Tests, qualite, suivi MLflow et pipeline DVC (voir requirements-dev.txt).
+dev = ["pytest>=8", "ruff>=0.6", "mlflow>=3", "dvc>=3", "httpx>=0.27,<1"]
+
+[project.scripts]
+# Commande du TP4 : une prediction locale, sans passer par l'API.
+predimaint-predict = "predimaint.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -21,7 +44,7 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

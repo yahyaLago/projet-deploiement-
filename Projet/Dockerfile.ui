@@ -1,6 +1,6 @@
 # Image de l'interface Streamlit.
 # Elle ne contient ni scikit-learn ni le modele : uniquement l'UI, qui parle
-# a l'API par HTTP (PREDIMAINT_API_URL).
+# a l'API par HTTP (PREDIMAINT_API_URL) via le client `predimaint.client`.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -10,6 +10,12 @@ WORKDIR /app
 
 COPY requirements-ui.txt .
 RUN pip install --no-cache-dir -r requirements-ui.txt
+
+# Le client Python est installe sans ses dependances lourdes (scikit-learn,
+# pandas...) : l'image UI ne doit pas embarquer le moteur de prediction.
+COPY pyproject.toml ./
+COPY src/predimaint ./src/predimaint
+RUN pip install --no-cache-dir --no-deps .
 
 COPY ui ./ui
 

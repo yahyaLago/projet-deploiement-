@@ -20,6 +20,9 @@ score, les briques vues pendant les TP :
   transformé par le LLM local en incident structuré et validé par Pydantic ;
 - la **supervision** (`/stats`, journal `logs/predictions.jsonl`) et la
   **détection de dérive** (`/drift`, `python -m predimaint.drift`) ;
+- un **client Python** (`predimaint.client.PrediMaintClient`, httpx) partagé par
+  l'interface Streamlit et les scripts, qui centralise l'URL, les clés, les
+  délais et les erreurs HTTP ;
 - un **client web statique** (`web/index.html`) qui appelle l'API avec CORS.
 
 Liens utiles :
@@ -48,12 +51,16 @@ Liens utiles :
 | Extraction d'incident par LLM local (`POST /incident`, `python -m predimaint.llm`) | faite |
 | Évaluation de la recherche (`hit@3`, `python -m predimaint.rag_eval`, questions de référence) | faite |
 | Supervision : journal des requêtes, `/stats`, journal `logs/predictions.jsonl`, dérive `/drift` | faite |
-| Interface Streamlit en onglets (Prédiction, Incident, Données, Supervision) + réindex admin | faite |
+| Interface Streamlit en onglets (Prédiction, Incident, Données, Supervision) + réindex admin, via le client Python | faite |
+| Client Python `PrediMaintClient` (httpx) et commande `predimaint-predict` (TP3/TP4) | faits |
+| Paquet installable (`pyproject.toml`, extras `ui`/`dev`, wheel construit en CI) | fait |
+| Empreinte SHA-256 des données dans le bundle et dans MLflow (TP5) | faite |
 | Client web statique `web/index.html` (CORS) | fait |
-| Tests pytest (134 tests, hors ligne) | faits |
+| Tests pytest (151 tests, hors ligne) | faits |
 | Test de charge (`scripts/load_test.py`, p95 < 150 ms) | fait et vert |
 | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI) | faits |
-| CI GitHub Actions (ruff + pytest + hit@3 + build Docker + test de charge) | faite |
+| CI GitHub Actions (ruff + pytest + wheel + hit@3 + build Docker + test de charge) | faite |
+| Publication des images sur ghcr.io sur tag `v*` (TP7) | job prêt dans la CI |
 
 **Résultat mesuré** (AI4I, 8 000 cycles d'entraînement / 2 000 de test,
 seuil 0,31) : rappel **0,853**, F2 **0,858**, précision **0,879**, fausses
@@ -106,6 +113,8 @@ Projet/
 │   ├── llm.py                    # client Ollama, extraction d'incident validée
 │   ├── monitoring.py             # compteurs /stats, journal des prédictions
 │   ├── drift.py                  # dérive des entrées (écarts-types, CLI + endpoint)
+│   ├── client.py                 # client Python de l'API (httpx), utilisé par l'UI
+│   ├── cli.py                    # commande `predimaint-predict` (prédiction locale)
 │   └── api.py                    # FastAPI (CORS, rôles, endpoints, journalisation)
 ├── ui/app.py                     # Streamlit (Prédiction, Incident, Données, Supervision)
 ├── web/index.html                # client web statique (fetch + X-API-Key, CORS)
@@ -119,9 +128,9 @@ Projet/
 ├── reports/rag_metrics_*.json    # métriques hit@3 mesurées (TF-IDF, sémantique)
 ├── dvc.yaml, dvc.lock            # pipeline DVC
 ├── params.yaml                   # paramètres d'entraînement (DVC)
-├── tests/                        # pytest (134 tests, hors ligne)
-├── Dockerfile                    # image de l'API (fiches incluses)
-├── Dockerfile.ui                 # image de l'interface (Streamlit)
+├── tests/                        # pytest (151 tests, hors ligne)
+├── Dockerfile                    # image de l'API (fiches incluses, paquet installé)
+├── Dockerfile.ui                 # image de l'interface (Streamlit + client, sans scikit-learn)
 ├── docker-compose.yml
 └── requirements*.txt
 ```
@@ -158,6 +167,10 @@ uvicorn predimaint.api:app --port 8000
 
 # 4. l'interface, dans un autre terminal
 streamlit run ui/app.py
+
+# ou, sans l'API : une prédiction locale depuis le terminal (TP4)
+predimaint-predict M 298.1 308.6 1551 42.8 0
+predimaint-predict --version
 
 # 5. le client web statique (optionnel), dans un troisième terminal
 python -m http.server 5500 --directory web      # http://localhost:5500
@@ -309,16 +322,31 @@ python -m predimaint.rag_eval --semantique -k 3 --out reports/rag_metrics_semant
 python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
 ```
 
-Les 134 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
+Les 151 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
 ils entraînent une petite forêt sur le jeu synthétique (fixture de session) et
-remplacent le LLM, les embeddings et le client par des doubles hors ligne. Ils
-couvrent l'entraînement, les schémas, l'API (401/403/422/503/502), le CORS, les
+remplacent le LLM, les embeddings et le client HTTP par des doubles hors ligne.
+Ils couvrent l'entraînement, les schémas, l'API (401/403/422/503/502), le CORS, les
 rôles, la fiche admin, le filtre d'injection, le refus sous seuil, les citations
 inventées, l'index sémantique (150/30, préfixe, rôle), l'extraction d'incident,
-les compteurs, la dérive et les CLI. La CI
-(`.github/workflows/projet-ci.yml`) enchaîne ruff, pytest, l'évaluation hit@3
-(hors ligne, seuil 0,9), la construction de l'image Docker avec un contrôle
-`/health`, puis le test de charge sur un petit modèle synthétique.
+les compteurs, la dérive, le client Python (en-têtes, erreurs, transport
+simulé), la commande `predimaint-predict`, la déclaration du paquet et
+l'empreinte SHA-256 des données. La CI
+(`.github/workflows/projet-ci.yml`) enchaîne ruff, pytest, `predimaint-predict
+--version`, la construction du wheel, l'évaluation hit@3 (hors ligne, seuil
+0,9), la construction de l'image Docker avec un contrôle `/health`, puis le
+test de charge sur un petit modèle synthétique. Un tag `v*` déclenche en plus
+la publication des images API et UI sur `ghcr.io`.
+
+### Suivi MLflow (TP5)
+
+Le journal MLflow est actif par défaut : `python -m predimaint.train` (ou
+`scripts/train.py`) crée un run `rf-0.2.0` avec les paramètres (dont
+`data_sha256`, l'empreinte SHA-256 du tableau d'entraînement), les métriques
+de test et des baselines, et le modèle sérialisé ; `--no-mlflow` le désactive.
+Pour relire les runs : `mlflow ui --backend-store-uri sqlite:///mlflow.db`. Le modèle journalisé se recharge avec
+`mlflow.sklearn.load_model("runs:/<run_id>/model")` ; cette vérification a été
+faite à la main sur MLflow 3.18 (chargement en ~24 s sur ce poste). Les tests
+automatiques remplacent MLflow par un double pour rester rapides et hors ligne.
 
 ## DVC
 

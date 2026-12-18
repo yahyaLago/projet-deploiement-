@@ -2,7 +2,9 @@
 
 L'interface ne charge ni modele ni index : elle appelle l'API par HTTP. C'est
 volontaire — une seule source de verite pour le scoring et l'assistant, et
-l'interface peut tourner sur un autre poste que l'API.
+l'interface peut tourner sur un autre poste que l'API. Les appels passent par
+le client Python `predimaint.client` (TP3) : URL, cle `X-API-Key`, delais et
+erreurs HTTP sont centralises au lieu d'etre repetes dans chaque onglet.
 
 Quatre onglets :
 - Prediction : releve de capteurs, score, facteurs, mode probable, assistant ;
@@ -16,8 +18,9 @@ from __future__ import annotations
 import os
 
 import pandas as pd
-import requests
 import streamlit as st
+
+from predimaint.client import PrediMaintClient, PrediMaintError
 
 API_URL = os.getenv("PREDIMAINT_API_URL", "http://localhost:8000")
 API_KEY = os.getenv("PREDIMAINT_API_KEY", "")
@@ -30,31 +33,18 @@ NIVEAUX = {
 }
 
 
-def _base(api_url: str) -> str:
-    return api_url.rstrip("/")
+@st.cache_resource(max_entries=4)
+def _client(api_url: str, api_key: str, admin_key: str) -> PrediMaintClient:
+    """Un client par combinaison URL/cles, reutilise entre les reruns Streamlit."""
+    return PrediMaintClient(api_url, api_key=api_key, admin_key=admin_key)
 
 
-def _headers(cle: str) -> dict[str, str]:
-    return {"X-API-Key": cle or ""}
-
-
-def _get(api_url: str, chemin: str, params: dict | None = None) -> requests.Response:
-    return requests.get(f"{_base(api_url)}{chemin}", params=params, timeout=10)
-
-
-def _post(
-    api_url: str, chemin: str, charge: dict, cle: str, timeout: float = 30
-) -> requests.Response:
-    return requests.post(
-        f"{_base(api_url)}{chemin}",
-        json=charge,
-        headers=_headers(cle),
-        timeout=timeout,
-    )
-
-
-def _afficher_erreur(reponse: requests.Response) -> None:
-    st.error(f"Erreur {reponse.status_code} : {reponse.text}")
+def _afficher_erreur(erreur: PrediMaintError) -> None:
+    """Affiche le code HTTP et le detail renvoyes par l'API (ou le reseau)."""
+    if erreur.status_code:
+        st.error(f"Erreur {erreur.status_code} : {erreur.detail}")
+    else:
+        st.error(erreur.detail)
 
 
 st.set_page_config(page_title="PrediMaint", page_icon="⚙️", layout="wide")
@@ -73,11 +63,13 @@ with st.sidebar:
         "Cle admin (optionnelle)", value=ADMIN_KEY, type="password"
     )
 
+    api = _client(api_url, api_key, admin_key)
+
     if st.button("Tester /health"):
         try:
-            st.json(_get(api_url, "/health").json())
-        except requests.RequestException as erreur:
-            st.error(f"API injoignable : {erreur}")
+            st.json(api.health())
+        except PrediMaintError as erreur:
+            _afficher_erreur(erreur)
 
     st.caption(
         "Ollama est optionnel : sans LLM local, l'assistant renvoie l'extrait "
@@ -116,14 +108,9 @@ with onglet_prediction:
             "tool_wear_min": wear,
         }
         try:
-            reponse = _post(api_url, "/predict", charge, api_key)
-        except requests.RequestException as erreur:
-            st.error(f"API injoignable : {erreur}")
-        else:
-            if reponse.status_code != 200:
-                _afficher_erreur(reponse)
-            else:
-                st.session_state["prediction"] = reponse.json()
+            st.session_state["prediction"] = api.predict(charge)
+        except PrediMaintError as erreur:
+            _afficher_erreur(erreur)
 
     resultat = st.session_state.get("prediction")
     if resultat:
@@ -152,7 +139,7 @@ with onglet_prediction:
         facteurs = pd.DataFrame(resultat["top_factors"])
         if not facteurs.empty:
             st.bar_chart(facteurs.set_index("feature")["contribution"])
-            st.dataframe(facteurs, hide_index=True, use_container_width=True)
+            st.dataframe(facteurs, hide_index=True, width="stretch")
         else:
             st.info("Aucune variable ne sort nettement de l'ordinaire.")
 
@@ -174,38 +161,29 @@ with onglet_prediction:
         )
         if st.button("Chercher dans les fiches") and question.strip():
             try:
-                rep = _post(
-                    api_url,
-                    "/assistant",
-                    {
-                        "question": question,
-                        "failure_mode": mode,
-                        "use_llm": use_llm,
-                    },
-                    api_key,
+                contenu = api.assistant(
+                    question,
+                    failure_mode=mode,
+                    use_llm=use_llm,
                     timeout=300,
                 )
-            except requests.RequestException as erreur:
-                st.error(f"API injoignable : {erreur}")
+            except PrediMaintError as erreur:
+                _afficher_erreur(erreur)
             else:
-                if rep.status_code != 200:
-                    _afficher_erreur(rep)
+                if contenu.get("refused"):
+                    st.warning(contenu["answer"])
                 else:
-                    contenu = rep.json()
-                    if contenu.get("refused"):
-                        st.warning(contenu["answer"])
-                    else:
-                        st.write(contenu["answer"])
-                    for source in contenu["sources"]:
-                        st.caption(
-                            f"Source : {source['document']} > {source['section']} "
-                            f"(score {source['score']}, acces {source.get('acces', 'tous')})"
-                        )
+                    st.write(contenu["answer"])
+                for source in contenu["sources"]:
                     st.caption(
-                        f"Role : {contenu.get('role')} · recherche : "
-                        f"{contenu.get('retrieval')} · redigee par LLM : "
-                        f"{'oui' if contenu.get('generated') else 'non'}"
+                        f"Source : {source['document']} > {source['section']} "
+                        f"(score {source['score']}, acces {source.get('acces', 'tous')})"
                     )
+                st.caption(
+                    f"Role : {contenu.get('role')} · recherche : "
+                    f"{contenu.get('retrieval')} · redigee par LLM : "
+                    f"{'oui' if contenu.get('generated') else 'non'}"
+                )
 
 # ---------------------------------------------------------------------------
 # Onglet Incident (LLM local, TP8)
@@ -223,16 +201,9 @@ with onglet_incident:
     )
     if st.button("Extraire l'incident"):
         try:
-            rep_incident = _post(
-                api_url, "/incident", {"message": message}, api_key, timeout=300
-            )
-        except requests.RequestException as erreur:
-            st.error(f"API injoignable : {erreur}")
-        else:
-            if rep_incident.status_code != 200:
-                _afficher_erreur(rep_incident)
-            else:
-                st.json(rep_incident.json())
+            st.json(api.incident(message, timeout=300))
+        except PrediMaintError as erreur:
+            _afficher_erreur(erreur)
 
 # ---------------------------------------------------------------------------
 # Onglet Donnees (TP3)
@@ -240,22 +211,21 @@ with onglet_incident:
 with onglet_donnees:
     st.subheader("Apercu du jeu AI4I 2020")
     try:
-        rep_donnees = _get(api_url, "/dataset/summary")
-    except requests.RequestException as erreur:
-        st.error(f"API injoignable : {erreur}")
-    else:
-        if rep_donnees.status_code != 200:
-            st.info(rep_donnees.text)
+        apercu = api.dataset_summary()
+    except PrediMaintError as erreur:
+        if erreur.status_code == 503:
+            st.info(erreur.detail)
         else:
-            apercu = rep_donnees.json()
-            col1, col2 = st.columns(2)
-            col1.metric("Cycles machine", f"{apercu['rows']:,}".replace(",", " "))
-            col2.metric("Taux de pannes", f"{apercu['failure_rate']:.2%}")
-            stats = pd.DataFrame(apercu["numeric"]).T.reset_index()
-            stats.columns = ["variable", "moyenne", "minimum", "maximum"]
-            st.dataframe(stats, hide_index=True, use_container_width=True)
-            st.caption("Cinq premieres lignes")
-            st.dataframe(pd.DataFrame(apercu["sample"]), hide_index=True)
+            _afficher_erreur(erreur)
+    else:
+        col1, col2 = st.columns(2)
+        col1.metric("Cycles machine", f"{apercu['rows']:,}".replace(",", " "))
+        col2.metric("Taux de pannes", f"{apercu['failure_rate']:.2%}")
+        stats = pd.DataFrame(apercu["numeric"]).T.reset_index()
+        stats.columns = ["variable", "moyenne", "minimum", "maximum"]
+        st.dataframe(stats, hide_index=True, width="stretch")
+        st.caption("Cinq premieres lignes")
+        st.dataframe(pd.DataFrame(apercu["sample"]), hide_index=True)
 
 # ---------------------------------------------------------------------------
 # Onglet Supervision (TP7)
@@ -263,10 +233,10 @@ with onglet_donnees:
 with onglet_supervision:
     st.subheader("Sante, metriques et derive")
     try:
-        sante = _get(api_url, "/health").json()
-        stats_api = _get(api_url, "/stats").json()
-    except requests.RequestException as erreur:
-        st.error(f"API injoignable : {erreur}")
+        sante = api.health()
+        stats_api = api.stats()
+    except PrediMaintError as erreur:
+        _afficher_erreur(erreur)
     else:
         col1, col2, col3 = st.columns(3)
         col1.metric("Modele charge", "oui" if sante["model_loaded"] else "non")
@@ -280,34 +250,40 @@ with onglet_supervision:
         )
 
     try:
-        modele = _get(api_url, "/model")
-        if modele.status_code == 200:
-            infos = modele.json()
-            st.write(
-                f"Seuil {infos['threshold']:.2f} · entraine le {infos['trained_at']} · "
-                f"F2 {infos['metrics'].get('f2', 0):.3f} · "
-                f"rappel {infos['metrics'].get('recall', 0):.3f}"
+        infos = api.model()
+    except PrediMaintError as erreur:
+        if erreur.status_code == 503:
+            st.info(erreur.detail)
+        else:
+            _afficher_erreur(erreur)
+    else:
+        st.write(
+            f"Seuil {infos['threshold']:.2f} · entraine le {infos['trained_at']} · "
+            f"F2 {infos['metrics'].get('f2', 0):.3f} · "
+            f"rappel {infos['metrics'].get('recall', 0):.3f}"
+        )
+        with st.expander("Metadonnees du modele"):
+            st.json(infos)
+
+    try:
+        rapport = api.drift(last=100)
+    except PrediMaintError as erreur:
+        if erreur.status_code == 503:
+            st.info(erreur.detail)
+        else:
+            _afficher_erreur(erreur)
+    else:
+        if not rapport["suffisant"]:
+            st.info(
+                f"{rapport['n_releves']} releves recenses : il en faut au moins "
+                "30 pour juger la derive."
             )
-            with st.expander("Metadonnees du modele"):
-                st.json(infos)
-        derive = _get(api_url, "/drift", params={"last": 100})
-        if derive.status_code == 200:
-            rapport = derive.json()
-            if not rapport["suffisant"]:
-                st.info(
-                    f"{rapport['n_releves']} releves recenses : il en faut au moins "
-                    "30 pour juger la derive."
-                )
-            else:
-                etat = "DERIVE" if rapport["derive"] else "pas de derive"
-                st.write(f"Derive (seuil {rapport['limit']}) : {etat}")
-                tableau = pd.DataFrame(rapport["features"]).T.reset_index()
-                tableau.columns = ["variable", "ecart", "derive"]
-                st.dataframe(tableau, hide_index=True, use_container_width=True)
-        elif derive.status_code != 503:
-            st.info(derive.text)
-    except requests.RequestException as erreur:
-        st.error(f"API injoignable : {erreur}")
+        else:
+            etat = "DERIVE" if rapport["derive"] else "pas de derive"
+            st.write(f"Derive (seuil {rapport['limit']}) : {etat}")
+            tableau = pd.DataFrame(rapport["features"]).T.reset_index()
+            tableau.columns = ["variable", "ecart", "derive"]
+            st.dataframe(tableau, hide_index=True, width="stretch")
 
     st.divider()
     st.subheader("Administration du corpus (role admin)")
@@ -318,27 +294,23 @@ with onglet_supervision:
         )
     elif st.button("Reindexer les fiches"):
         try:
-            rep_reindex = _post(api_url, "/assistant/reindex", {}, admin_key, timeout=300)
-        except requests.RequestException as erreur:
-            st.error(f"API injoignable : {erreur}")
+            contenu = api.reindex(timeout=300)
+        except PrediMaintError as erreur:
+            _afficher_erreur(erreur)
         else:
-            if rep_reindex.status_code != 200:
-                _afficher_erreur(rep_reindex)
+            st.success(f"{contenu['passages']} passages reindexes.")
+            if contenu.get("index_semantique"):
+                st.write(
+                    f"Index semantique : {contenu['morceaux_semantiques']} morceaux."
+                )
             else:
-                contenu = rep_reindex.json()
-                st.success(f"{contenu['passages']} passages reindexes.")
-                if contenu.get("index_semantique"):
-                    st.write(
-                        f"Index semantique : {contenu['morceaux_semantiques']} morceaux."
-                    )
-                else:
-                    st.warning(
-                        "Index semantique non reconstruit (Ollama indisponible ?) : "
-                        "la recherche TF-IDF reste active."
-                    )
-                for retiree in contenu.get("phrases_retirees", []):
-                    st.caption(
-                        f"Phrase retiree de {retiree['document']} : {retiree['phrase']}"
-                    )
-                if contenu.get("erreur"):
-                    st.caption(f"Detail : {contenu['erreur']}")
+                st.warning(
+                    "Index semantique non reconstruit (Ollama indisponible ?) : "
+                    "la recherche TF-IDF reste active."
+                )
+            for retiree in contenu.get("phrases_retirees", []):
+                st.caption(
+                    f"Phrase retiree de {retiree['document']} : {retiree['phrase']}"
+                )
+            if contenu.get("erreur"):
+                st.caption(f"Detail : {contenu['erreur']}")

@@ -8,6 +8,7 @@ Deux sources, volontairement :
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -53,6 +54,21 @@ def load_ai4i(path: str | Path) -> pd.DataFrame:
     df = df.rename(columns=COLONNES)
     df["machine_failure"] = df["machine_failure"].astype(int)
     return df[COLONNES_REQUISES]
+
+
+def empreinte_donnees(df: pd.DataFrame) -> str:
+    """Empreinte SHA-256 du contenu du tableau (colonnes + valeurs).
+
+    Le TP5 journalisait le MD5 du fichier CSV. Ici l'entrainement peut aussi
+    tourner sur un jeu synthetique, sans fichier : on empreinte donc le tableau
+    lui-meme. Deux executions sur les memes donnees donnent la meme empreinte ;
+    une valeur ou une colonne qui change donne une empreinte differente.
+    """
+    hachage = hashlib.sha256()
+    hachage.update("\x1f".join(str(colonne) for colonne in df.columns).encode("utf-8"))
+    valeurs = pd.util.hash_pandas_object(df, index=False).to_numpy().astype("<u8")
+    hachage.update(valeurs.tobytes())
+    return hachage.hexdigest()
 
 
 def make_synthetic(n: int = 2_000, seed: int = 7) -> pd.DataFrame:

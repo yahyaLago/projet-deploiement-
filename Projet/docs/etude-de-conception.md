@@ -320,7 +320,7 @@ Les températures comptent moins, sauf pour HDF.
 | API documentée et sécurisée | FastAPI, endpoints de prédiction, d'assistant, d'incident et de supervision, validation Pydantic, clé `X-API-Key`, rôles technicien/admin, CORS, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py`, `config.py` |
 | Interface utilisateur | Streamlit en quatre onglets : prédiction (score, alertes, facteurs, mode probable, assistant), incident (LLM local), données (AI4I), supervision (santé, stats, dérive, réindex admin) | `ui/app.py` |
 | Client web | Page statique `fetch` avec `X-API-Key`, CORS restreint, prédiction et assistant | `web/index.html` |
-| Tests | pytest : prétraitement, entraînement, endpoints, 401/403/422/502/503, CORS, rôles, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, CLI | `tests/` (134 tests, hors ligne) |
+| Tests | pytest : prétraitement, entraînement, endpoints, 401/403/422/502/503, CORS, rôles, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, client Python, CLI, paquet | `tests/` (151 tests, hors ligne) |
 | Conteneurisation | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI), fiches embarquées dans l'image API, volumes `index/` et `logs/` | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
 | Assistant RAG (optionnel) | Question en langage naturel sur les fiches, réponse sourcée ou refus | **fait** : `corpus.py`, `rag.py`, `rag_index.py`, `llm.py`, `docs/fiches/` (6 fiches), `POST /assistant`, onglet de l'UI — TF-IDF hors ligne + embeddings Ollama optionnels + LLM local validé, hit@3 évalué |
 | Supervision et dérive | Journal des requêtes, compteurs `/stats`, journal des prédictions, détection de dérive `/drift` et CLI | `monitoring.py`, `drift.py`, `logs/predictions.jsonl`, onglet Supervision |
@@ -545,7 +545,7 @@ l'index sémantique et `logs/` pour le journal des prédictions, afin que la
 reindexation admin et le suivi de dérive survivent aux redémarrages. Le client
 web statique n'est pas dans l'image : il se sert depuis l'hôte avec
 `python -m http.server 5500 --directory web`. L'interface a **sa propre image**
-(Streamlit + requests, sans scikit-learn) : mélanger les deux forcerait une
+(Streamlit + client `predimaint` sur httpx, sans scikit-learn) : mélanger les deux forcerait une
 résolution de dépendances inutile, et Streamlit tire pyarrow qui exige NumPy ≥ 2,
 alors que la pile scikit-learn/pandas de l'API est figée sur NumPy 1.26.
 L'entraînement se fait sur le poste ou en CI, et le modèle est copié dans le
@@ -687,12 +687,12 @@ citations vérifiées côté LLM, et à terme signature des messages capteurs.
 | J1 — Cadrage | sections 1 à 5, choix du jeu de données | **fait** |
 | J2 — Socle | dépôt, structure, téléchargement des données, générateur de test, DVC | **fait** (`dvc repro` rejoue download → train) |
 | J3 — Modèle | entraînement RF + baselines, métriques, MLflow, diagnostic de calibration | **fait** (seuil 0,31 ; F2 0,858 ; rappel 0,853 ; Brier 0,0088) |
-| J4 — Service | API FastAPI, validation, clés et rôles, tests, Docker | **fait** (134 tests, `docker compose` validé) |
+| J4 — Service | API FastAPI, validation, clés et rôles, tests, Docker | **fait** (151 tests, `docker compose` validé) |
 | J5 — Interface | Streamlit : quatre onglets (prédiction, incident, données, supervision) + client web statique | **fait** |
 | J6 — CI et durcissement | GitHub Actions : ruff, pytest, hit@3, build Docker, fumée `/health`, test de charge | **fait** (`Projet — CI` vert ; p95 mesuré 66,8 ms) |
 | J7 — RAG (option) | corpus de fiches, recherche, citations, refus | **fait** : 6 fiches, assistant TF-IDF + sémantique optionnelle, `POST /assistant`, onglet dédié, tests de refus et de citations |
 | J8 — Documentation | étude finalisée, README, fiches, ADR, intégration des TP, commentaires | **fait** |
-| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 134 tests hors ligne |
+| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 151 tests hors ligne |
 
 ---
 

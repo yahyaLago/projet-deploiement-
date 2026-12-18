@@ -22,9 +22,9 @@ stages:
       size: 589
     - path: src/predimaint
       hash: md5
-      md5: b098c69a480546900c0ce6bc81bb9d56.dir
-      size: 99532
-      nfiles: 17
+      md5: 389193d1cb42410e0a9eb475a874dc79.dir
+      size: 112413
+      nfiles: 19
     params:
       params.yaml:
         train.n_estimators: 300
@@ -33,8 +33,8 @@ stages:
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: f8cc1b06998c46049f446e40d972740d
-      size: 5510159
+      md5: f475a5225e5616b01db3964720c1b7c4
+      size: 5510240
     - path: reports/metrics.json
       hash: md5
       md5: 97ca6a3aed2bcea387c0aadd0a9a7d8f

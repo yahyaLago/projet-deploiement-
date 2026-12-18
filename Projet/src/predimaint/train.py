@@ -16,7 +16,8 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime, timezone
+import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .config import RACINE, VERSION
-from .data import load_ai4i, make_synthetic, split_xy
+from .data import empreinte_donnees, load_ai4i, make_synthetic, split_xy
 from .features import FEATURES, FEATURES_BRUTES
 
 # ---------------------------------------------------------------------------
@@ -124,6 +125,10 @@ def train_model(
     if df is None:
         raise ValueError("Fournissez un DataFrame (load_ai4i ou make_synthetic).")
 
+    # Empreinte du tableau exact utilise (TP5) : elle part dans le bundle et
+    # dans MLflow, ce qui permet de relier un modele a ses donnees.
+    empreinte = empreinte_donnees(df)
+
     X, y = split_xy(df)
     if y.nunique() < 2:
         raise ValueError("La cible ne contient qu'une classe : impossible d'entrainer.")
@@ -188,7 +193,8 @@ def train_model(
             "std": {c: round(float(v), 6) for c, v in X_train.std().items()},
         },
         "version": VERSION,
-        "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "data_sha256": empreinte,
         "baselines": {
             "naive": metriques_naif,
             "logistique": metriques_log,
@@ -211,6 +217,7 @@ def train_model(
         "n_test": int(len(X_test)),
         "n_features": len(FEATURES),
         "prevalence_train": round(float(y_train.mean()), 4),
+        "data_sha256": empreinte,
     }
 
     if log_mlflow:
@@ -220,12 +227,20 @@ def train_model(
 
 
 def _log_mlflow(bundle: dict[str, Any], rapport: dict[str, Any], X_train: Any) -> None:
-    """Journalise params, metriques et modele dans MLflow (local par defaut)."""
+    """Journalise params, metriques et modele dans MLflow (local par defaut).
+
+    L'URI de suivi peut etre changee avec `PREDIMAINT_MLFLOW_URI` (utile pour
+    un test isole dans un dossier temporaire) ; par defaut, base SQLite locale
+    `mlflow.db` a la racine du projet.
+    """
     import mlflow
     import mlflow.sklearn
     from mlflow.models import infer_signature
 
-    tracking = f"sqlite:///{(RACINE / 'mlflow.db').as_posix()}"
+    tracking = os.getenv(
+        "PREDIMAINT_MLFLOW_URI",
+        f"sqlite:///{(RACINE / 'mlflow.db').as_posix()}",
+    )
     mlflow.set_tracking_uri(tracking)
     mlflow.set_experiment("predimaint")
 
@@ -242,6 +257,7 @@ def _log_mlflow(bundle: dict[str, Any], rapport: dict[str, Any], X_train: Any) -
                 "class_weight": modele.class_weight,
                 "seuil": bundle["threshold"],
                 "version": VERSION,
+                "data_sha256": bundle.get("data_sha256", "inconnue"),
             }
         )
         mlflow.log_metrics({f"test_{cle}": val for cle, val in bundle["metrics"].items()})

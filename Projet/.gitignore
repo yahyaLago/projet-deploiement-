@@ -5,6 +5,10 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+# Distribution (wheel construit par `pip wheel` ou `python -m build`)
+dist/
+build/
+*.egg-info/
 
 # Secrets et configuration locale
 .env

@@ -16,7 +16,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Le code applicatif seulement. Ni tests, ni donnees, ni MLflow dans l'image.
 # Les fiches de maintenance sont embarquees : l'assistant documentaire les lit
 # au demarrage (pas de volume a monter pour elles).
+COPY pyproject.toml ./
 COPY src ./src
+# Installe le paquet et sa commande `predimaint-predict` sans retelecharger les
+# dependances deja presentes via requirements.txt.
+RUN pip install --no-cache-dir --no-deps .
 COPY docs/fiches ./docs/fiches
 
 RUN useradd --create-home --uid 1000 appuser \

@@ -19,7 +19,12 @@ from pathlib import Path
 VERSION = "0.2.0"
 
 # Racine du projet (le dossier qui contient src/, models/, ui/...).
-RACINE = Path(__file__).resolve().parents[2]
+# En developpement, le module est dans <projet>/src/predimaint : on remonte de
+# deux niveaux. Dans un wheel installe (site-packages), ce dossier n'a pas de
+# pyproject.toml : on prend le dossier courant, pour que la commande
+# `predimaint-predict` trouve models/model.joblib la ou l'utilisateur se place.
+_SOURCE = Path(__file__).resolve().parents[2]
+RACINE = _SOURCE if (_SOURCE / "pyproject.toml").exists() else Path.cwd()
 
 # Origines autorisees par defaut pour le client web statique (TP2) :
 # `python -m http.server 5500 --directory web`.
