@@ -1,14 +1,22 @@
 """Fixtures partagees par les tests.
 
 La cle API est posee des l'import, avant que l'application ne soit importee
-par un test : sinon `verify_api_key` repondrait 500 au lieu de tester le 401.
+par un test : sinon `require_api_key` repondrait 500 au lieu de tester le 401.
+Le LLM local est desactive par defaut : les tests sont hors ligne et les
+routes qui en ont besoin remplacent la dependance par un faux LLM.
 """
 
 from __future__ import annotations
 
 import os
 
-os.environ.setdefault("PREDIMAINT_API_KEY", "cle-de-test")
+# Valeurs posees avant l'import de l'application : les tests sont ainsi
+# deterministes meme si le poste a exporte d'autres variables (une cle
+# differente ferait echouer les tests 401, un LLM actif ferait partir de vrais
+# appels reseau).
+os.environ["PREDIMAINT_API_KEY"] = "cle-de-test"
+os.environ["PREDIMAINT_ADMIN_KEY"] = "cle-admin-test"
+os.environ["PREDIMAINT_LLM_ENABLED"] = "0"
 
 import pytest  # noqa: E402
 

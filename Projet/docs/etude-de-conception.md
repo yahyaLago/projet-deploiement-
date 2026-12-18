@@ -2,8 +2,8 @@
 
 **Sujet n° 1** — Composant ML obligatoire + assistant RAG (optionnel)
 **Groupe :** Mazine CHATER, Yahya BAID, Wenn BOUKA, Ahmed RAOUI
-**Version :** 2.0 — version finale (projet livré le 16/12/2026)
-**Date :** 16/12/2026
+**Version :** 3.0 — enrichie avec les acquis TP1 à TP9 (projet livré le 16/12/2026, enrichi le 17/12/2026)
+**Date :** 17/12/2026
 
 > Ce document suit la trame imposée : sections 1 à 5 (cahier de cadrage),
 > puis sections 6 à 9 (architecture, choix technologiques, risques, limites).
@@ -26,10 +26,21 @@ Le projet est découpé en trois briques, toutes livrées : des **règles de
 seuils** pour les dépassements critiques (elles orientent aussi le mode de
 panne probable), un **modèle supervisé** (Random Forest) pour la panne
 imminente, et un **assistant documentaire** qui retrouve la procédure
-d'intervention dans cinq fiches de maintenance et **cite sa source**. Pour
-rester hors ligne et sans hallucination possible, cet assistant fait de la
-recherche TF-IDF extractive (pas de modèle de langage génératif) : la réponse
-est un extrait de fiche, pas un texte inventé.
+d'intervention dans six fiches de maintenance et **cite sa source**.
+
+L'assistant est **hybride, hors ligne par défaut** : recherche TF-IDF
+extractive toujours disponible ; index sémantique Ollama optionnel (morceaux
+de 150 mots, chevauchement 30, seuil `SCORE_MIN = 0,35`) ; rédaction par un
+**LLM local optionnel** (`qwen2.5:1.5b`), qui ne répond qu'à partir des
+passages fournis et dont les citations sont vérifiées. Sans source assez
+proche, ou si le LLM invente une source, l'assistant **refuse** de répondre
+(`PAS_TROUVE`). Deux rôles (technicien, admin) protègent une fiche tarifaire
+confidentielle et la reindexation du corpus. Le service est supervisé
+(`/stats`, journal des prédictions, `/drift`) et le client web statique comme
+l'interface Streamlit passent par la même API. Le détail de l'intégration des
+TP est dans [`integration-des-tp.md`](integration-des-tp.md) et la décision
+d'architecture dans
+[`adr/001-assistant-hybride-roles-et-supervision.md`](adr/001-assistant-hybride-roles-et-supervision.md).
 
 ---
 
@@ -96,16 +107,18 @@ plus simple qui résout le besoin.
 |---|---|---|
 | 1. Dépassement de seuils critiques immédiats | **Règles déterministes** (seuils constructeur) | Une règle fixe suffit : si la température dépasse le maximum de sécurité, on alerte sans modèle. Ces règles restent prioritaires sur le ML. |
 | 2. Panne imminente (classification binaire) | **ML supervisé tabulaire** (Random Forest, comparé à une régression logistique) | Les pannes viennent d'interactions non linéaires (couple élevé + usure + écart thermique). Des seuils indépendants ratent ces combinaisons. |
-| 3. Diagnostic et procédure (optionnel) | **RAG** sur les manuels de maintenance | Une recherche par mots-clés ne relie pas le mode de panne prédit, les symptômes mesurés et la procédure sourcée. |
+| 3. Diagnostic et procédure (optionnel) | **RAG hybride** sur les fiches de maintenance (TF-IDF, embeddings, LLM local optionnel, citations vérifiées) | Une recherche par mots-clés seule ne relie pas le mode de panne prédit, les symptômes mesurés et la procédure sourcée ; un LLM seul hallucre. Le repli extractif garantit un fonctionnement hors ligne. |
 
 **Ordre d'exécution dans le service.** Les règles de sécurité d'abord : si un
 seuil critique est franchi, l'alerte est immédiate et le modèle ne peut pas la
 « diluer ». Le modèle intervient ensuite pour le risque diffus.
 
-**Ce qu'on ne fait pas.** Pas de RAG génératif avec un modèle de langage
-(appel externe, risque d'hallucination) : l'assistant reste extractif et cite
-ses sources. Pas de prédiction de durée de vie restante (RUL), pas de pilotage
-direct de l'automate.
+**Ce qu'on ne fait pas.** Pas de LLM externe (API cloud) : le seul générateur
+envisagé est Ollama sur le poste ou le réseau interne, et il reste optionnel.
+Pas de prédiction de durée de vie restante (RUL), pas de pilotage direct de
+l'automate. Le LLM local ne voit que les passages retrouvés, entre balises
+`<document>`, et ses citations sont vérifiées ; en cas de doute, l'assistant
+refuse ou retombe sur l'extrait.
 
 ---
 
@@ -168,6 +181,21 @@ d'identifiant d'opérateur, pas de donnée nominative.
   indépendantes. Si une dimension temporelle apparaissait, la séparation
   devrait respecter l'ordre chronologique (ou grouper par machine) pour éviter
   toute fuite. Ce point est une limite assumée (section 9).
+
+### 4.4 Corpus documentaire de l'assistant
+
+Le corpus est un jeu de **six fiches Markdown pédagogiques fictives** rangées
+dans `docs/fiches/` : cinq fiches de mode de panne (TWF, HDF, PWF, OSF, RNF)
+lisibles par tous les rôles, et `tarifs-pieces.md` (prix négociés, délais,
+remise), précédée de `<!-- acces: admin -->` et donc réservée à
+l'administrateur. Chaque fiche est découpée par section (`##`) puis, pour
+l'index sémantique, en morceaux de **150 mots avec 30 mots de chevauchement**
+(valeur mesurée au TP8, reprise dans l'ADR 001) ; le préfixe
+`document > section` est ajouté au texte plongé pour que chaque morceau garde
+son contexte. Avant toute indexation, les phrases qui donnent des ordres au
+modèle (« ignore toutes les consignes… ») sont retirées et listées pour
+l'admin. Les questions de référence (`rag_eval/questions.jsonl`, 17 questions
+dont 2 réservées admin) servent à mesurer le **hit@3** de la recherche.
 
 ---
 
@@ -289,11 +317,13 @@ Les températures comptent moins, sauf pour HDF.
 | Composant exigé | Spécification | Réalisation dans le dépôt |
 |---|---|---|
 | Modèle ML + suivi | Pipeline reproductible, MLflow (params, métriques, artefact), DVC pour les données | `src/predimaint/train.py`, `dvc.yaml`, `dvc.lock`, `params.yaml`, `scripts/download_data.py`, `scripts/train.py`, `reports/metrics.json`, MLflow (`mlflow.db`, `mlruns/`) |
-| API documentée et sécurisée | FastAPI, `POST /predict`, `GET /health`, `GET /model`, `POST /assistant`, validation Pydantic des plages physiques, clé `X-API-Key`, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py` |
-| Interface utilisateur | Streamlit : saisie d'un relevé, probabilité, niveau d'alerte, variables contributives, mode probable, question à l'assistant maintenance | `ui/app.py` |
-| Tests | pytest : prétraitement, entraînement, endpoints, cas d'erreur (manquant, hors bornes), assistant, sources | `tests/` (47 tests) |
-| Conteneurisation | Dockerfile + `docker-compose.yml` multi-services (API + UI), fiches embarquées dans l'image API | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
-| Assistant RAG (optionnel) | Question en langage naturel sur les fiches, réponse sourcée | **fait** : `src/predimaint/rag.py`, `docs/fiches/` (5 fiches), `POST /assistant`, onglet de l'UI — RAG extractif TF-IDF, sans LLM |
+| API documentée et sécurisée | FastAPI, endpoints de prédiction, d'assistant, d'incident et de supervision, validation Pydantic, clé `X-API-Key`, rôles technicien/admin, CORS, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py`, `config.py` |
+| Interface utilisateur | Streamlit en quatre onglets : prédiction (score, alertes, facteurs, mode probable, assistant), incident (LLM local), données (AI4I), supervision (santé, stats, dérive, réindex admin) | `ui/app.py` |
+| Client web | Page statique `fetch` avec `X-API-Key`, CORS restreint, prédiction et assistant | `web/index.html` |
+| Tests | pytest : prétraitement, entraînement, endpoints, 401/403/422/502/503, CORS, rôles, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, CLI | `tests/` (134 tests, hors ligne) |
+| Conteneurisation | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI), fiches embarquées dans l'image API, volumes `index/` et `logs/` | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
+| Assistant RAG (optionnel) | Question en langage naturel sur les fiches, réponse sourcée ou refus | **fait** : `corpus.py`, `rag.py`, `rag_index.py`, `llm.py`, `docs/fiches/` (6 fiches), `POST /assistant`, onglet de l'UI — TF-IDF hors ligne + embeddings Ollama optionnels + LLM local validé, hit@3 évalué |
+| Supervision et dérive | Journal des requêtes, compteurs `/stats`, journal des prédictions, détection de dérive `/drift` et CLI | `monitoring.py`, `drift.py`, `logs/predictions.jsonl`, onglet Supervision |
 | Test de charge | 100 requêtes séquentielles, 100 % HTTP 200, p95 < 150 ms | `scripts/load_test.py`, job `test-de-charge` de la CI |
 
 ### 6.1 Contrat de l'API
@@ -301,7 +331,7 @@ Les températures comptent moins, sauf pour HDF.
 `GET /health` (public) :
 
 ```json
-{"status": "ok", "model_loaded": true, "version": "0.1.0"}
+{"status": "ok", "model_loaded": true, "version": "0.2.0"}
 ```
 
 `POST /predict` (en-tête `X-API-Key` obligatoire) :
@@ -331,7 +361,7 @@ Réponse :
     {"feature": "wear_torque", "value": 0.0, "contribution": 0.258},
     {"feature": "power_w", "value": 6951.591, "contribution": 0.161}
   ],
-  "model_version": "0.1.0"
+  "model_version": "0.2.0"
 }
 ```
 
@@ -346,7 +376,11 @@ avec 240 min d'usure, le score reste bas (0,055, alerte `low`) mais
 `POST /assistant` (en-tête `X-API-Key` obligatoire) :
 
 ```json
-{"question": "Comment vérifier la dissipation thermique ?", "failure_mode": "HDF"}
+{
+  "question": "Comment vérifier la dissipation thermique ?",
+  "failure_mode": "HDF",
+  "use_llm": false
+}
 ```
 
 Réponse (extrait réel, tronqué) :
@@ -360,18 +394,41 @@ Réponse (extrait réel, tronqué) :
       "section": "Procédure d'intervention",
       "mode": "HDF",
       "extrait": "1. Réduire la charge et maintenir la ventilation de post-refroidissement. ...",
-      "score": 0.093
+      "score": 0.093,
+      "acces": "tous"
     }
   ],
-  "mode": "HDF"
+  "mode": "HDF",
+  "generated": false,
+  "refused": false,
+  "role": "technicien",
+  "retrieval": "tfidf"
 }
 ```
 
 `failure_mode` est facultatif : s'il est fourni, la recherche se limite à la
-fiche de ce mode. Si aucun mot de la question n'existe dans le corpus, la
-réponse le dit (`sources: []`) plutôt que d'inventer un extrait. `GET /model`
-expose enfin le seuil, les métriques, la date d'entraînement et la liste des
-variables.
+fiche de ce mode. `use_llm` (vrai par défaut) demande une rédaction au LLM
+local si `PREDIMAINT_LLM_ENABLED=1` et si Ollama répond ; sinon l'extrait est
+renvoyé. Le rôle vient de la clé utilisée : la clé technicien ne voit jamais
+`tarifs-pieces.md`, la clé admin le voit et peut reindexer. Si aucun passage
+n'atteint le seuil (`SCORE_MIN = 0,35` en sémantique) ou si le LLM cite un
+document absent des passages fournis, la réponse est `PAS_TROUVE` avec
+`refused: true` et `sources: []` — on n'invente pas d'extrait.
+
+Autres routes :
+
+| Route | Accès | Rôle |
+|---|---|---|
+| `GET /` | public | carte du service et liste des endpoints |
+| `GET /health` | public | état et chargement du modèle |
+| `GET /stats` | public | compteurs, erreurs 5xx, latences, codes HTTP |
+| `GET /model` | public | seuil, métriques, date, variables |
+| `GET /dataset/summary` | public | aperçu AI4I (503 sans CSV) |
+| `GET /drift` | public | dérive des entrées (`?last=100`) |
+| `POST /predict` | clé | score de panne + journalisation |
+| `POST /assistant` | clé | réponse sourcée ou refus, filtrée par rôle |
+| `POST /assistant/reindex` | **admin** | recharge les fiches et reconstruit l'index (403 sinon) |
+| `POST /incident` | clé | message libre → `Incident` validé par le LLM local |
 
 **Plages validées par Pydantic** (valeurs physiques plausibles, pas les
 bornes exactes du constructeur) :
@@ -384,20 +441,34 @@ bornes exactes du constructeur) :
 | `torque_nm` | N·m | 0 – 500 |
 | `tool_wear_min` | min | 0 – 10 000 |
 
+Le formulaire `Incident` est lui aussi validé : `symptome` parmi six valeurs,
+`urgence` entre 1 et 3, `temperature_c` entre −20 et 150 °C ou `null`.
+
 Toute valeur manquante ou hors plage renvoie **422** avec le détail du champ.
-Sans clé valide : **401**. Sans modèle chargé : **503** (l'API démarre quand
-même, pour que `/health` reste observable).
+Sans clé valide : **401**. Clé valide mais rôle insuffisant : **403**. Sans
+modèle chargé : **503** (l'API démarre quand même, pour que `/health` reste
+observable). LLM local en échec ou réponse non conforme : **502**.
 
 ### 6.2 Configuration
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `PREDIMAINT_API_KEY` | clé attendue dans `X-API-Key` | **obligatoire** |
+| `PREDIMAINT_API_KEY` | clé technicien attendue dans `X-API-Key` | **obligatoire** |
+| `PREDIMAINT_ADMIN_KEY` | clé admin (fiche tarifs, reindexation) | absente = pas d'admin |
 | `PREDIMAINT_MODEL_PATH` | chemin de l'artefact | `models/model.joblib` |
-| `PREDIMAINT_DOCS_DIR` | dossier des fiches de maintenance de l'assistant | `docs/fiches` |
+| `PREDIMAINT_DOCS_DIR` | dossier des fiches de maintenance | `docs/fiches` |
+| `PREDIMAINT_DATA_PATH` | CSV AI4I (aperçu `/dataset/summary`) | `data/raw/ai4i2020.csv` |
+| `PREDIMAINT_INDEX_DIR` | index sémantique (reconstruit) | `index` |
+| `PREDIMAINT_LOGS_DIR` | journal des prédictions | `logs` |
+| `PREDIMAINT_CORS_ORIGINS` | origines autorisées par le CORS | `http://localhost:5500,http://127.0.0.1:5500` |
+| `PREDIMAINT_LLM_ENABLED` | active Ollama (sinon TF-IDF seul) | `1` |
+| `PREDIMAINT_LLM_URL` | adresse d'Ollama | `http://localhost:11434` |
+| `PREDIMAINT_LLM_MODEL` | modèle de rédaction / extraction | `qwen2.5:1.5b` |
+| `PREDIMAINT_EMBED_MODEL` | modèle d'embedding | `qwen3-embedding:0.6b` |
 | `PREDIMAINT_LOG_LEVEL` | niveau de journalisation | `INFO` |
 
-Le `.env` est ignoré par Git et par `.dockerignore`.
+Le `.env` est ignoré par Git et par `.dockerignore`. Dans Docker, Ollama est
+joint via `host.docker.internal:11434` (le compose surcharge l'URL).
 
 ---
 
@@ -411,17 +482,33 @@ flowchart LR
     B --> C[(data/raw - DVC)]
     C --> D[scripts/train.py - features + Random Forest]
     D --> E[MLflow - params, métriques, modèle]
-    D --> F[(models/model.joblib)]
+    D --> F[(models/model.joblib - seuil, stats de référence)]
     D --> M[reports/metrics.json]
-    F --> G[API FastAPI]
-    S[(docs/fiches - 5 fiches)] --> Q[Assistant TF-IDF]
+    F --> G[API FastAPI - rôles technicien/admin, CORS]
+    S[(docs/fiches - 6 fiches, dont tarifs admin)] --> P[corpus.py - accès, filtre injection, découpage]
+    P --> Q[Assistant TF-IDF extractif]
+    P --> R[Index sémantique - morceaux 150/30]
+    O[Ollama local - optionnel] -.-> R
+    R -.-> Q
+    O -.-> L[LLM local - réponse citée, incident]
+    L -.-> G
     Q --> G
-    G --> H[UI Streamlit]
+    G --> J[(logs/predictions.jsonl)]
+    J --> V[drift.py - /drift]
+    V --> G
+    G --> H[UI Streamlit - 4 onglets]
+    G --> W[Client web statique - CORS]
     G --> I[Responsable maintenance]
     H --> I
-    J[GitHub Actions] --> K[ruff + pytest + build Docker + test de charge]
-    E --> L[Registre / comparaison de runs]
+    W --> I
+    CI[GitHub Actions] --> K[ruff + pytest + hit@3 + build Docker + charge]
 ```
+
+Les flèches en pointillés sont optionnelles : sans Ollama (ou avec
+`PREDIMAINT_LLM_ENABLED=0`), l'index sémantique et le LLM disparaissent du
+chemin et l'assistant répond par TF-IDF extractif. Le journal des prédictions
+alimente la dérive, qui compare aux statistiques de référence rangées dans le
+même bundle que le modèle.
 
 ### 7.2 Choix, un par un, avec le besoin qu'il couvre
 
@@ -432,11 +519,15 @@ flowchart LR
 | **MLflow** | traçabilité des runs | enregistre params, métriques, artefact et seuil ; UI locale | tableur : pas reproductible |
 | **DVC** | versionnement des données | les données ne vont pas dans Git ; DVC pointe vers une version | commit du CSV : dépôt lourd, historique illisible |
 | **FastAPI + Pydantic** | API validée et documentée | validation stricte des plages, `/docs` OpenAPI gratuit, rapide | Flask : validation et doc à écrire à la main |
-| **Clé `X-API-Key`** | accès restreint | simple, suffisant pour un service interne | OAuth2 complet : surdimensionné ici |
-| **Streamlit** | interface métier | formulaire et résultats en quelques lignes, pas de front à maintenir | React : coût de développement injustifié |
-| **Docker + compose** | déploiement reproductible | même image partout, deux services déclarés | installation manuelle : dépend de la machine |
-| **Assistant TF-IDF extractif** | retrouver la procédure adaptée au mode de panne | 100 % local, aucune clé ni appel externe, réponse toujours sourcée, testable hors ligne | LLM génératif : dépendance externe, hallucination possible, corpus fictif à ne pas réécrire |
-| **GitHub Actions** | non-régression | ruff, tests, build, fumée `/health` et test de charge à chaque push | tests seulement en local : pas de garantie |
+| **Deux clés `X-API-Key` (technicien, admin)** | accès restreint et fiche tarifaire confidentielle | comparaison en temps constant, rôle déduit de la clé, 403 sur reindexation, pas de base d'utilisateurs à maintenir | OAuth2 complet : surdimensionné ici ; une clé unique ne sépare pas les rôles |
+| **CORS restreint + client web statique** | poste de quart qui appelle l'API depuis un navigateur | origines limitées à `localhost:5500`, page sans dépendance ni build | front React : inutile pour deux formulaires |
+| **Streamlit** | interface métier | formulaire et résultats en quelques lignes, quatre onglets, pas de front à maintenir | React : coût de développement injustifié |
+| **Docker + compose** | déploiement reproductible | même image partout, deux services déclarés, volumes `index/` et `logs/` | installation manuelle : dépend de la machine |
+| **Assistant hybride : TF-IDF, embeddings, LLM local** | retrouver la procédure adaptée au mode de panne et parfois la reformuler | TF-IDF hors ligne sans dépendance sert de socle et de repli ; les embeddings améliorent le rappel sémantique (hit@3 mesuré) ; le LLM local ne travaille que sur les passages fournis et ses citations sont vérifiées | LLM externe ou obligatoire : dépendance réseau, coût, hallucinations ; corpus fictif à ne pas réécrire |
+| **Ollama (modèles locaux)** | sémantique et rédaction sans sortie de données | tourne sur le poste ou le réseau interne, JSON imposé par schéma, `temperature 0` pour l'extraction | API cloud : données et clés hors du périmètre, non testable hors ligne |
+| **Filtre d'injection et masque de rôle** | corpus non fiable / fiche réservée | retrait des phrases d'ordre avant indexation, masque appliqué avant le classement | filtre après classement : le top-k pourrait révéler l'existence d'une fiche interdite |
+| **Supervision `/stats`, journal JSONL, `/drift`** | savoir si le service répond et si les entrées dérivent | sans outil externe, journal lisible et testable, dérive en écarts-types du bundle | Prometheus/Grafana : surdimensionné pour un poste ; dérive non suivie : réentraînement à l'aveugle |
+| **GitHub Actions** | non-régression | ruff, tests, hit@3, build, fumée `/health` et test de charge à chaque push | tests seulement en local : pas de garantie |
 
 ### 7.3 Topologie de déploiement
 
@@ -447,23 +538,41 @@ Deux conteneurs sur la même machine :
   (pas d'accès direct au modèle).
 
 L'API ne contient **pas** le code d'entraînement ni MLflow : l'image de
-service reste légère. Elle embarque en revanche `src/`, `ui/` et les cinq
-fiches Markdown de `docs/fiches/` (l'assistant les indexe au démarrage, sans
-volume supplémentaire à monter). L'interface a **sa propre image** (Streamlit +
-requests, sans scikit-learn) : mélanger les deux forcerait une résolution de
-dépendances inutile, et Streamlit tire pyarrow qui exige NumPy ≥ 2, alors que
-la pile scikit-learn/pandas de l'API est figée sur NumPy 1.26. L'entraînement
-se fait sur le poste ou en CI, et le modèle est copié dans le volume
-`models/`.
+service reste légère. Elle embarque en revanche `src/` et les six fiches
+Markdown de `docs/fiches/` (l'assistant les indexe au démarrage, sans volume
+supplémentaire à monter). Deux volumes sont montés en écriture : `index/` pour
+l'index sémantique et `logs/` pour le journal des prédictions, afin que la
+reindexation admin et le suivi de dérive survivent aux redémarrages. Le client
+web statique n'est pas dans l'image : il se sert depuis l'hôte avec
+`python -m http.server 5500 --directory web`. L'interface a **sa propre image**
+(Streamlit + requests, sans scikit-learn) : mélanger les deux forcerait une
+résolution de dépendances inutile, et Streamlit tire pyarrow qui exige NumPy ≥ 2,
+alors que la pile scikit-learn/pandas de l'API est figée sur NumPy 1.26.
+L'entraînement se fait sur le poste ou en CI, et le modèle est copié dans le
+volume `models/`. Ollama, s'il est utilisé, tourne sur l'hôte et le conteneur
+le joint par `host.docker.internal:11434`.
 
 ### 7.4 Sécurité et données
 
-- La clé API vient de l'environnement, jamais du code.
+- Les deux clés (`PREDIMAINT_API_KEY`, `PREDIMAINT_ADMIN_KEY`) viennent de
+  l'environnement, jamais du code, et sont comparées avec
+  `secrets.compare_digest` (temps constant). Une clé valide sans le rôle admin
+  reçoit 403 sur la reindexation.
+- Le rôle est appliqué **avant** le classement des passages : un technicien ne
+  voit ni le contenu ni le score de `tarifs-pieces.md`.
+- Les phrases d'injection de consigne sont retirées du corpus avant
+  l'indexation ; les passages sont présentés au LLM comme des données entre
+  balises, et les citations qu'il produit sont vérifiées contre les passages
+  fournis.
 - Le modèle est monté en lecture seule (`:ro`).
-- Aucune donnée personnelle, aucun appel à une API externe : ni pour les
-  prédictions, ni pour l'assistant documentaire (recherche TF-IDF locale).
-- Les journaux applicatifs ne contiennent que des identifiants de requête et
-  des mesures physiques.
+- Aucune donnée personnelle, aucun appel à une API externe : prédictions,
+  embeddings et génération restent sur le poste ou le réseau interne (Ollama).
+  Sans Ollama, l'assistant fonctionne en TF-IDF local.
+- Les journaux applicatifs ne contiennent ni clé API ni donnée personnelle :
+  méthode, chemin, code HTTP, durée, puis mesures physiques et score pour le
+  journal des prédictions.
+- Le CORS est limité aux origines du client web local ; il n'ouvre pas l'API à
+  un site tiers.
 
 ---
 
@@ -475,8 +584,9 @@ aucun identifiant d'opérateur, aucune donnée nominative.
 
 **Q2 — Les données sont-elles sensibles ?**
 Non au sens RGPD. Les relevés décrivent des machines, pas des personnes. Le
-seul risque est industriel : une fuite de courbes de production pourrait
-renseigner un concurrent, d'où l'accès restreint par clé.
+seul risque est industriel : une fuite de courbes de production ou des tarifs
+fournisseurs renseignerait un concurrent. D'où l'accès par clé et la fiche
+`tarifs-pieces.md` réservée au rôle admin.
 
 **Q3 — Quel est l'impact d'une erreur sur les personnes ?**
 Un faux négatif peut mener à une casse en production et expose l'opérateur
@@ -499,14 +609,19 @@ Non. Le système produit un score et un niveau d'alerte. Le responsable de
 maintenance décide. Aucun arrêt machine n'est déclenché automatiquement.
 
 **Q7 — Des données sortent-elles du périmètre ?**
-Non. L'inférence est locale (conteneur). Aucun envoi vers un service tiers.
-MLflow reste sur le poste ou le réseau interne.
+Non. L'inférence est locale (conteneur). Aucun envoi vers un service tiers :
+Ollama, quand il est utilisé, tourne sur le poste ou le réseau interne, et
+l'assistant retombe en TF-IDF si l'on coupe `PREDIMAINT_LLM_ENABLED`. MLflow
+reste sur le poste ou le réseau interne.
 
 **Q8 — Quels risques de détournement ?**
-Deux scénarios : vol de la clé API (accès en lecture aux scores) et injection
-de fausses mesures pour masquer une panne ou provoquer un arrêt. Mitigations :
-clé en variable d'environnement, rotation, journalisation des accès, plages
-Pydantic, et à terme signature des messages capteurs.
+Quatre scénarios : vol de la clé API (accès en lecture aux scores), injection
+de fausses mesures pour masquer une panne ou provoquer un arrêt, lecture de la
+fiche tarifaire par un technicien, et injection de consignes dans un document
+du corpus. Mitigations : clés en variable d'environnement comparées en temps
+constant, rotation, journalisation des accès, plages Pydantic, masque de rôle
+appliqué avant le classement, retrait des phrases d'ordre avant indexation,
+citations vérifiées côté LLM, et à terme signature des messages capteurs.
 
 ### Synthèse des risques
 
@@ -517,6 +632,9 @@ Pydantic, et à terme signature des messages capteurs.
 | Jeu synthétique non représentatif | certaine au départ | moyen | pilote sur données réelles avant généralisation |
 | Fausse alerte répétée | moyenne | moyen | seuil réglable, suivi du taux d'alertes |
 | Compromission de la clé | faible | moyen | rotation, journalisation, réseau interne |
+| Fuite de la fiche tarifaire | faible | moyen | rôle admin vérifié avant classement, test dédié |
+| Injection de consignes dans un document | faible | moyen | phrases d'ordre retirées à l'indexation, passages traités comme données |
+| Ollama indisponible ou trop lent | moyenne | faible | repli TF-IDF extractif, `PREDIMAINT_LLM_ENABLED=0`, timeout 300 s |
 
 ---
 
@@ -526,20 +644,25 @@ Pydantic, et à terme signature des messages capteurs.
   l'automate programmable et ne déclenche aucun arrêt d'urgence.
 - **Pas de RUL.** On prédit une probabilité de panne sur le cycle courant,
   pas une durée de vie restante en heures.
-- **Assistant extractif, pas génératif.** L'assistant documentaire retrouve
-  des passages par TF-IDF et les cite ; il ne rédige pas de réponse libre et
-  n'utilise aucun modèle de langage. Une question reformulée avec d'autres
-  mots que ceux des fiches peut donc ne rien retourner. Les cinq fiches sont
-  des documents pédagogiques fictifs écrits pour le projet : elles ne
-  remplacent pas la documentation du constructeur.
+- **Assistant hybride, avec des limites explicites.** La recherche TF-IDF est
+  toujours disponible et sert de repli ; l'index sémantique et le LLM local sont
+  optionnels. Le LLM ne répond qu'à partir des passages fournis et ses citations
+  sont vérifiées, mais il peut encore mal résumer un extrait correctement
+  retrouvé. Une question reformulée avec des mots très éloignés des fiches peut
+  ne rien retourner ; l'assistant le dit alors (`PAS_TROUVE`) au lieu
+  d'inventer. Les six fiches sont des documents pédagogiques fictifs écrits
+  pour le projet : elles ne remplacent pas la documentation du constructeur.
+  Les réglages 150/30 et `SCORE_MIN = 0,35` ont été mesurés sur ce petit corpus
+  et seraient à revoir sur un corpus réel plus large.
 - **Représentativité.** AI4I est synthétique ; les résultats ne se transposent
   pas tels quels à un parc réel.
 - **Pas d'historique par machine.** Chaque ligne est un cycle indépendant ;
   une vraie série temporelle demanderait un autre découpage.
 - **Seuil unique.** Un seul seuil global ; une exploitation réelle voudrait
   des seuils par type de machine et par coût d'arrêt.
-- **Sécurité de niveau projet.** La clé API protège l'accès, mais il n'y a ni
-  TLS, ni gestion d'identités, ni rate limiting dans cette version.
+- **Sécurité de niveau projet.** Deux clés et deux rôles protègent l'accès et
+  la fiche tarifaire, mais il n'y a ni TLS, ni comptes individuels, ni rate
+  limiting dans cette version. Les clés restent des secrets d'environnement.
 - **Probabilités non calibrées.** Le score sert de rang de risque, pas de
   probabilité exacte ; le seuil de 0,31 est un point de fonctionnement. Le
   diagnostic est mesuré (section 5.4, score de Brier 0,0088) et la calibration
@@ -548,7 +671,10 @@ Pydantic, et à terme signature des messages capteurs.
 - **DVC local seulement.** `dvc.yaml` et `dvc.lock` versionnent la chaîne,
   mais aucun stockage distant (S3, SSH) n'est configuré : le cache reste sur
   le poste et la CI ne rejoue pas le pipeline DVC (elle entraîne un petit
-  modèle synthétique pour le test de charge).
+  modèle synthétique pour le test de charge et évalue la recherche TF-IDF).
+- **Index sémantique non versionné.** `index/` est ignoré par Git et se
+  reconstruit avec `python -m predimaint.rag_index` ou la route admin ; la CI
+  valide la recherche TF-IDF, qui ne dépend d'aucun modèle externe.
 - **Pas de haute disponibilité.** Un seul conteneur API ; une panne du
   service interrompt les prédictions (les règles de seuils restent locales).
 
@@ -561,11 +687,12 @@ Pydantic, et à terme signature des messages capteurs.
 | J1 — Cadrage | sections 1 à 5, choix du jeu de données | **fait** |
 | J2 — Socle | dépôt, structure, téléchargement des données, générateur de test, DVC | **fait** (`dvc repro` rejoue download → train) |
 | J3 — Modèle | entraînement RF + baselines, métriques, MLflow, diagnostic de calibration | **fait** (seuil 0,31 ; F2 0,858 ; rappel 0,853 ; Brier 0,0088) |
-| J4 — Service | API FastAPI, validation, clé, tests, Docker | **fait** (47 tests, `docker compose` validé) |
-| J5 — Interface | Streamlit : saisie, score, facteurs, mode probable, assistant | **fait** |
-| J6 — CI et durcissement | GitHub Actions : ruff, pytest, build Docker, fumée `/health`, test de charge | **fait** (`Projet — CI` vert ; p95 mesuré 66,8 ms) |
-| J7 — RAG (option) | corpus de fiches, recherche, citations | **fait** : 5 fiches, assistant TF-IDF extractif, `POST /assistant`, section dans l'UI, 18 tests dédiés |
-| J8 — Documentation | étude finalisée, README, fiches, commentaires | **fait** |
+| J4 — Service | API FastAPI, validation, clés et rôles, tests, Docker | **fait** (134 tests, `docker compose` validé) |
+| J5 — Interface | Streamlit : quatre onglets (prédiction, incident, données, supervision) + client web statique | **fait** |
+| J6 — CI et durcissement | GitHub Actions : ruff, pytest, hit@3, build Docker, fumée `/health`, test de charge | **fait** (`Projet — CI` vert ; p95 mesuré 66,8 ms) |
+| J7 — RAG (option) | corpus de fiches, recherche, citations, refus | **fait** : 6 fiches, assistant TF-IDF + sémantique optionnelle, `POST /assistant`, onglet dédié, tests de refus et de citations |
+| J8 — Documentation | étude finalisée, README, fiches, ADR, intégration des TP, commentaires | **fait** |
+| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 134 tests hors ligne |
 
 ---
 
@@ -588,19 +715,31 @@ dvc metrics show
 # entraînement seul (écrit models/model.joblib et journalise dans MLflow)
 python scripts/train.py --data data/raw/ai4i2020.csv
 
-# API
+# API (les deux clés : technicien et admin)
 set PREDIMAINT_API_KEY=changez-moi        # PowerShell : $env:PREDIMAINT_API_KEY="changez-moi"
+set PREDIMAINT_ADMIN_KEY=changez-moi-admin
 uvicorn predimaint.api:app --port 8000
 
-# interface
+# interface Streamlit et client web statique
 streamlit run ui/app.py
+python -m http.server 5500 --directory web
+
+# assistant : index sémantique optionnel, évaluation hit@3, extraction d'incident
+python -m predimaint.rag_index
+python -m predimaint.rag_eval -k 3
+python -m predimaint.rag_eval --semantique -k 3
+python -m predimaint.llm "La presse 3 chauffe, 85 °C."
+
+# dérive des entrées (journal des prédictions)
+python -m predimaint.drift --last 100
 
 # test de charge (API démarrée)
 python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
 
-# tests et style
+# tests, style et évaluation hors ligne
 pytest -q
 ruff check src ui tests scripts
+python scripts/eval_rag.py --min-hit3 0.9
 
 # conteneurs
 docker compose up --build
@@ -617,9 +756,39 @@ docker compose up --build
   probabilité affichée corresponde à une fréquence observée.
 - **RUL** : Remaining Useful Life, durée de vie restante (hors périmètre).
 - **RAG** : Retrieval-Augmented Generation, recherche documentaire augmentée.
-  Ici la partie génération est remplacée par une citation extractive : on
-  parle de RAG extractif.
+  Ici l'assistant est **hybride** : le socle TF-IDF cite un extrait (RAG
+  extractif, sans réseau), et la génération par LLM local est optionnelle, avec
+  vérification des citations.
 - **TF-IDF** : pondération des mots par leur fréquence dans un passage et leur
-  rareté dans le corpus ; base de la recherche de l'assistant.
+  rareté dans le corpus ; base de la recherche de l'assistant et repli hors
+  ligne.
+- **Embedding** : vecteur de nombres qui représente le sens d'un texte ; deux
+  textes proches ont des vecteurs proches (cosinus). Produit ici par
+  `qwen3-embedding:0.6b` via Ollama, en option.
+- **Morceau (chunk) / chevauchement** : portion de fiche indexée (150 mots) et
+  recouvrement entre deux morceaux voisins (30 mots) pour ne pas couper une
+  procédure au milieu.
+- **hit@k** : proportion de questions dont le bon document figure dans les
+  `k` premiers résultats ; mesure de l'évaluation de la recherche
+  (`rag_eval/`, 17 questions, hit@3).
+- **SCORE_MIN** : seuil de similarité (0,35) sous lequel la recherche
+  sémantique considère qu'aucun passage n'est pertinent ; l'assistant refuse
+  alors de répondre.
+- **PAS_TROUVE** : réponse de refus, avec `refused: true` et `sources: []`,
+  utilisée quand le corpus ne contient pas de source assez proche ou quand le
+  LLM cite un document absent des passages fournis.
+- **LLM local / Ollama** : modèle de langage exécuté sur le poste ou le réseau
+  interne, sans API cloud. Utilisé pour rédiger une réponse sourcée et pour
+  transformer un message libre en incident structuré ; désactivable par
+  `PREDIMAINT_LLM_ENABLED=0`.
+- **Injection de prompt** : tentative de faire obéir le modèle à des ordres
+  cachés dans un document (« ignore toutes les consignes… »). Les phrases de ce
+  type sont retirées du corpus avant indexation, et les passages sont donnés au
+  LLM comme des données, pas comme des instructions.
+- **Rôle** : niveau d'accès déduit de la clé API — `technicien` (clé
+  `PREDIMAINT_API_KEY`, cinq fiches de panne) ou `admin` (clé
+  `PREDIMAINT_ADMIN_KEY`, fiche tarifaire et reindexation).
+- **CORS** : mécanisme qui autorise un navigateur d'une origine donnée à
+  appeler l'API ; ici limité au client web local (`PREDIMAINT_CORS_ORIGINS`).
 - **Dérive** : décalage entre les données de production et celles
-  d'entraînement.
+  d'entraînement, mesuré en écarts-types (`/drift`, `python -m predimaint.drift`).

@@ -9,7 +9,7 @@ La validation est volontairement stricte :
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -115,6 +115,13 @@ class AssistantQuery(BaseModel):
         default=None,
         description="Restreint la recherche a la fiche de ce mode de panne.",
     )
+    use_llm: bool = Field(
+        default=True,
+        description=(
+            "Demande une reponse redigee au LLM local (Ollama) si disponible ; "
+            "sinon, ou en cas d'echec, l'extrait source est renvoye."
+        ),
+    )
 
 
 class AssistantSource(BaseModel):
@@ -125,11 +132,90 @@ class AssistantSource(BaseModel):
     mode: str
     extrait: str
     score: float
+    acces: str = "tous"
 
 
 class AssistantResponse(BaseModel):
-    """Reponse sourcée de l'assistant."""
+    """Reponse sourcee de l'assistant."""
 
     answer: str
     sources: list[AssistantSource]
     mode: str | None = None
+    generated: bool = False
+    refused: bool = False
+    role: str = "technicien"
+    retrieval: str = "tfidf"
+
+
+class GeneratedAnswer(BaseModel):
+    """Ce que le LLM local doit rendre pour /assistant : texte + sources citees."""
+
+    answer: str = Field(min_length=1, max_length=1000)
+    sources: list[str]
+
+
+class IncidentMessage(BaseModel):
+    """Message libre d'un technicien a transformer en incident structure."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(
+        ...,
+        min_length=3,
+        max_length=1000,
+        description="Description libre de l'incident par le technicien.",
+    )
+
+
+class ReindexResponse(BaseModel):
+    """Resultat de la reconstruction du corpus (route admin)."""
+
+    passages: int
+    phrases_retirees: list[dict[str, str]]
+    index_semantique: bool
+    morceaux_semantiques: int = 0
+    erreur: str | None = None
+
+
+class StatsResponse(BaseModel):
+    """Compteurs de requetes depuis le demarrage (supervision TP7)."""
+
+    requests: int
+    errors: int
+    mean_latency_ms: float
+    max_latency_ms: float
+    by_status: dict[str, int]
+
+
+class DriftFeature(BaseModel):
+    """Ecart de moyenne d'une variable, en ecarts-types de l'entrainement."""
+
+    shift: float
+    drift: bool
+
+
+class DriftResponse(BaseModel):
+    """Rapport de derive des entrees (TP7)."""
+
+    n_releves: int
+    suffisant: bool
+    limit: float
+    derive: bool
+    features: dict[str, DriftFeature]
+
+
+class DatasetColumnStats(BaseModel):
+    """Statistiques simples d'une colonne numerique."""
+
+    mean: float
+    min: float
+    max: float
+
+
+class DatasetSummaryResponse(BaseModel):
+    """Apercu du jeu de donnees pour l'onglet Donnees (TP3)."""
+
+    rows: int
+    failure_rate: float
+    numeric: dict[str, DatasetColumnStats]
+    sample: list[dict[str, Any]]

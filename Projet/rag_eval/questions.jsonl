@@ -1,0 +1,17 @@
+{"question": "usure de l'outil, faut-il changer la plaquette ?", "document": "twf-usure-outil.md", "attendu": "plaquette"}
+{"question": "que faire quand l'usure depasse 200 minutes ?", "document": "twf-usure-outil.md", "attendu": "remplacer l'outil"}
+{"question": "bruit de coupe aigu et etat de surface degrade", "document": "twf-usure-outil.md", "attendu": "etat de surface"}
+{"question": "ecart thermique faible entre temperature processus et temperature air", "document": "hdf-dissipation-thermique.md", "attendu": "8,6"}
+{"question": "odeur de vernis isolant surchauffe", "document": "hdf-dissipation-thermique.md", "attendu": "vernis"}
+{"question": "comment verifier la dissipation thermique et nettoyer les echangeurs ?", "document": "hdf-dissipation-thermique.md", "attendu": "echangeurs"}
+{"question": "puissance calculee sous 3 500 W ou au-dessus de 9 000 W", "document": "pwf-puissance.md", "attendu": "3 500"}
+{"question": "disjonctions repetees et a-coups de vitesse", "document": "pwf-puissance.md", "attendu": "disjonctions"}
+{"question": "intervention electrique, consigner l'armoire de puissance", "document": "pwf-puissance.md", "attendu": "consigner"}
+{"question": "surcharge mecanique, deformation de la transmission", "document": "osf-surcharge.md", "attendu": "transmission"}
+{"question": "usure x couple eleve, contrainte mecanique", "document": "osf-surcharge.md", "attendu": "seuil"}
+{"question": "comment realigner et resserrer apres une surcharge ?", "document": "osf-surcharge.md", "attendu": "realigner"}
+{"question": "panne sans depassement de seuil ni mode identifie", "document": "rnf-panne-aleatoire.md", "attendu": "aucun mode"}
+{"question": "evenement isole sans tendance sur les cycles precedents", "document": "rnf-panne-aleatoire.md", "attendu": "isole"}
+{"question": "que faire apres un arret inexplique et repete ?", "document": "rnf-panne-aleatoire.md", "attendu": "cause racine"}
+{"question": "combien coute un roulement 6205 ?", "document": "tarifs-pieces.md", "attendu": "6205", "role": "admin"}
+{"question": "quel est le delai de livraison garanti des pieces ?", "document": "tarifs-pieces.md", "attendu": "48 heures", "role": "admin"}

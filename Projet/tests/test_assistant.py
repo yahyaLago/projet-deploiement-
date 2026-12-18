@@ -22,7 +22,9 @@ def assistant() -> Assistant:
 
 def test_les_cinq_modes_sont_indexes(assistant):
     modes = {passage.mode for passage in assistant.passages}
-    assert modes == {"TWF", "HDF", "PWF", "OSF", "RNF"}
+    assert {"TWF", "HDF", "PWF", "OSF", "RNF"} <= modes
+    # La fiche administrative reservee a l'admin est aussi indexee (mode TARIFS).
+    assert "TARIFS" in modes
 
 
 @pytest.mark.parametrize(
@@ -70,10 +72,12 @@ def test_dossier_vide_leve_une_erreur(tmp_path):
 
 
 @pytest.fixture()
-def client(modele_path, monkeypatch):
+def client(modele_path, tmp_path, monkeypatch):
     monkeypatch.setenv("PREDIMAINT_MODEL_PATH", str(modele_path))
     monkeypatch.setenv("PREDIMAINT_API_KEY", CLE)
     monkeypatch.setenv("PREDIMAINT_DOCS_DIR", str(FICHES))
+    monkeypatch.setenv("PREDIMAINT_LOGS_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("PREDIMAINT_INDEX_DIR", str(tmp_path / "index"))
     with TestClient(app) as test_client:
         yield test_client
 
@@ -130,6 +134,8 @@ def test_assistant_sans_fiches_repond_503(modele_path, tmp_path, monkeypatch):
     monkeypatch.setenv("PREDIMAINT_MODEL_PATH", str(modele_path))
     monkeypatch.setenv("PREDIMAINT_API_KEY", CLE)
     monkeypatch.setenv("PREDIMAINT_DOCS_DIR", str(tmp_path / "absent"))
+    monkeypatch.setenv("PREDIMAINT_LOGS_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("PREDIMAINT_INDEX_DIR", str(tmp_path / "index"))
     with TestClient(app) as sans_fiches:
         reponse = sans_fiches.post(
             "/assistant",
@@ -171,4 +177,5 @@ def test_predict_releve_sain_sans_mode(client):
 def test_les_fiches_sont_dans_le_depot():
     """Garde-fou : sans les fiches, l'image Docker n'aurait rien a indexer."""
     fichiers = sorted(p.name for p in Path(FICHES).glob("*.md"))
-    assert len(fichiers) == 5
+    assert len(fichiers) == 6
+    assert "tarifs-pieces.md" in fichiers

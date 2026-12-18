@@ -1,7 +1,7 @@
 [project]
 name = "predimaint"
-version = "0.1.0"
-description = "Prediction de panne de machines (AI4I 2020) - API, modele et interface"
+version = "0.2.0"
+description = "Prediction de panne de machines (AI4I 2020) - API, modele, assistant RAG et interface"
 requires-python = ">=3.10"
 
 [build-system]

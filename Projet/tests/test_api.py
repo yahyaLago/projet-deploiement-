@@ -22,10 +22,12 @@ RELEVE = {
 
 
 @pytest.fixture()
-def client(modele_path, monkeypatch):
+def client(modele_path, tmp_path, monkeypatch):
     """Client dont le modele est celui du jeu synthetique."""
     monkeypatch.setenv("PREDIMAINT_MODEL_PATH", str(modele_path))
     monkeypatch.setenv("PREDIMAINT_API_KEY", CLE)
+    monkeypatch.setenv("PREDIMAINT_LOGS_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("PREDIMAINT_INDEX_DIR", str(tmp_path / "index"))
     with TestClient(app) as test_client:
         yield test_client
 
@@ -85,6 +87,8 @@ def test_model_expose_les_metadonnees(client):
 def test_api_sans_modele_repond_503(tmp_path, monkeypatch):
     """Sans artefact, /health reste lisible mais /predict refuse proprement."""
     monkeypatch.setenv("PREDIMAINT_MODEL_PATH", str(tmp_path / "absent.joblib"))
+    monkeypatch.setenv("PREDIMAINT_LOGS_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("PREDIMAINT_INDEX_DIR", str(tmp_path / "index"))
     with TestClient(app) as sans_modele:
         assert sans_modele.get("/health").json()["model_loaded"] is False
         reponse = sans_modele.post("/predict", json=RELEVE, headers=_entetes())

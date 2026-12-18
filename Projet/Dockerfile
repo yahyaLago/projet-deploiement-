@@ -1,5 +1,5 @@
-# Image du service : API FastAPI (et la meme image sert a l'interface Streamlit
-# via la commande surchargee dans docker-compose.yml).
+# Image du service : API FastAPI (le conteneur `ui` a sa propre image,
+# construite depuis Dockerfile.ui).
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -17,13 +17,15 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Les fiches de maintenance sont embarquees : l'assistant documentaire les lit
 # au demarrage (pas de volume a monter pour elles).
 COPY src ./src
-COPY ui ./ui
 COPY docs/fiches ./docs/fiches
 
-RUN useradd --create-home --uid 1000 appuser
+RUN useradd --create-home --uid 1000 appuser \
+    && mkdir -p logs index data/raw \
+    && chown -R appuser:appuser logs index
 USER appuser
 
 EXPOSE 8000
 
-# La commande est surchargee pour l'interface Streamlit dans compose.
+# La commande lance le service d'API (le compose surcharge aussi la commande
+# du service ui, construite depuis Dockerfile.ui).
 CMD ["uvicorn", "predimaint.api:app", "--host", "0.0.0.0", "--port", "8000"]

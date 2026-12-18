@@ -6,11 +6,27 @@ vitesse, couple, usure d'outil), estimer la **probabilité de panne** du cycle
 courant et aider le responsable de maintenance à décider d'un arrêt préventif.
 
 Le système est une **aide à la décision** : il produit un score et un niveau
-d'alerte, il ne déclenche aucun arrêt automatique. Un **assistant documentaire**
-retrouve en plus la procédure adaptée dans cinq fiches de maintenance et cite
-sa source (recherche TF-IDF locale, sans appel externe).
+d'alerte, il ne déclenche aucun arrêt automatique. Il réunit aussi, autour de ce
+score, les briques vues pendant les TP :
+
+- un **assistant documentaire sourcé** sur six fiches de maintenance : recherche
+  TF-IDF hors ligne, index sémantique Ollama optionnel (morceaux de 150 mots,
+  chevauchement 30, seuil `SCORE_MIN = 0,35`), et rédaction par LLM local
+  optionnelle dont les citations sont vérifiées avant d'être renvoyées ;
+- deux **rôles** : clé technicien (`X-API-Key`) et clé administrateur, qui seule
+  voit la fiche tarifaire et peut reconstruire l'index (`/assistant/reindex`,
+  403 pour un technicien) ;
+- un **formulaire d'incident** (`POST /incident`) : message libre d'un technicien
+  transformé par le LLM local en incident structuré et validé par Pydantic ;
+- la **supervision** (`/stats`, journal `logs/predictions.jsonl`) et la
+  **détection de dérive** (`/drift`, `python -m predimaint.drift`) ;
+- un **client web statique** (`web/index.html`) qui appelle l'API avec CORS.
+
+Liens utiles :
 
 - Étude de conception : [`docs/etude-de-conception.md`](docs/etude-de-conception.md)
+- Intégration des acquis TP1 à TP9 : [`docs/integration-des-tp.md`](docs/integration-des-tp.md)
+- Décision d'architecture : [`docs/adr/001-assistant-hybride-roles-et-supervision.md`](docs/adr/001-assistant-hybride-roles-et-supervision.md)
 - Jeu de données : AI4I 2020 (UCI, CC BY 4.0), 10 000 cycles, ~3,4 % de pannes
 - Cible : `Machine failure` (0/1), métrique principale **F2** + **rappel**
 - Groupe : Mazine CHATER, Yahya BAID, Wenn BOUKA, Ahmed RAOUI
@@ -24,14 +40,20 @@ sa source (recherche TF-IDF locale, sans appel externe).
 | Pipeline DVC `download` → `train` (`dvc repro`, `dvc.lock`, `params.yaml`) | fait |
 | Entraînement Random Forest, baselines, seuil par validation croisée | fait |
 | Métriques (F2, rappel, précision, PR-AUC, Brier, fausses alertes) et MLflow | fait |
-| API FastAPI `/predict` + `/health` + `/model` + `/assistant`, clé `X-API-Key` | faite |
-| Validation Pydantic des plages physiques | faite |
-| Assistant documentaire sourcé (5 fiches, TF-IDF extractif, sans LLM) | fait |
-| Interface Streamlit (score, facteurs, assistant maintenance) | faite |
-| Tests pytest (47 tests) | faits |
+| API FastAPI `/predict`, `/health`, `/model`, `/assistant`, `/assistant/reindex`, `/incident`, `/stats`, `/drift`, `/dataset/summary` | faite |
+| Validation Pydantic des plages physiques et du formulaire `Incident` | faite |
+| Rôles technicien / admin (`PREDIMAINT_API_KEY`, `PREDIMAINT_ADMIN_KEY`), 401 / 403 | faits |
+| Assistant sourcé : TF-IDF extractif + index sémantique Ollama + LLM local optionnel | fait |
+| Filtre d'injection à l'indexation, fiche `tarifs-pieces.md` réservée admin, refus sous seuil | faits |
+| Extraction d'incident par LLM local (`POST /incident`, `python -m predimaint.llm`) | faite |
+| Évaluation de la recherche (`hit@3`, `python -m predimaint.rag_eval`, questions de référence) | faite |
+| Supervision : journal des requêtes, `/stats`, journal `logs/predictions.jsonl`, dérive `/drift` | faite |
+| Interface Streamlit en onglets (Prédiction, Incident, Données, Supervision) + réindex admin | faite |
+| Client web statique `web/index.html` (CORS) | fait |
+| Tests pytest (134 tests, hors ligne) | faits |
 | Test de charge (`scripts/load_test.py`, p95 < 150 ms) | fait et vert |
-| Dockerfile + `docker-compose.yml` (API + UI) | faits |
-| CI GitHub Actions (ruff + pytest + build Docker + test de charge) | faite |
+| Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI) | faits |
+| CI GitHub Actions (ruff + pytest + hit@3 + build Docker + test de charge) | faite |
 
 **Résultat mesuré** (AI4I, 8 000 cycles d'entraînement / 2 000 de test,
 seuil 0,31) : rappel **0,853**, F2 **0,858**, précision **0,879**, fausses
@@ -42,38 +64,70 @@ requêtes séquentielles (critère : 150 ms). Le détail, la raison pour laquell
 le rappel plafonne vers 0,85 et le diagnostic de calibration sont dans
 l'[étude de conception](docs/etude-de-conception.md) (section 5.4).
 
+**Assistant mesuré le 17/12/2026** sur 17 questions de référence
+(`rag_eval/questions.jsonl`, dont 2 réservées admin) :
+
+| Recherche | hit@3 | hit@1 | Commentaires |
+|---|---|---|---|
+| TF-IDF (hors ligne, toujours disponible) | **1,00** (17/17) | **0,88** (15/17) | aucun appel réseau, utilisé en CI |
+| Sémantique `qwen3-embedding:0.6b` | **1,00** (17/17) | 0,71 (12/17) | 40 morceaux de 150 mots (30 de chevauchement), préfixe `document > section` avant embedding |
+
+Avec le LLM local `qwen2.5:1.5b` (Ollama, CPU), la rédaction d'une réponse
+prenait 6,0 à 6,2 s et l'extraction d'incident 8,7 s. Sur les quatre cas
+testés à la main : procédure HDF rédigée avec 3 sources HDF ; question sur le
+prix d'un roulement **refusée** pour un technicien (fiche admin invisible) ;
+même question pour un admin : « 38 € la pièce », source `tarifs-pieces.md` ;
+question hors corpus (recette de tarte aux pommes) **refusée** avec le message
+`PAS_TROUVE`. Le LLM reste optionnel : sans Ollama ou avec
+`PREDIMAINT_LLM_ENABLED=0`, l'assistant renvoie l'extrait TF-IDF, sans réseau.
+
 ## Structure
 
 ```text
 Projet/
 ├── docs/
 │   ├── etude-de-conception.md    # le livrable demandé
-│   └── fiches/                   # 5 fiches de maintenance (corpus de l'assistant)
+│   ├── integration-des-tp.md     # correspondance TP1-TP9 -> briques du projet
+│   ├── adr/001-...md             # décision : assistant hybride, rôles, supervision
+│   └── fiches/                   # 6 fiches de maintenance (dont 1 réservée admin)
 ├── src/predimaint/
-│   ├── config.py                 # environnement, chemins, version
-│   ├── schemas.py                # contrat Pydantic (entrée/sortie)
+│   ├── config.py                 # environnement, chemins, version 0.2.0
+│   ├── schemas.py                # contrat Pydantic (entrée/sortie, Incident, Drift…)
 │   ├── features.py               # variables dérivées, ordre figé
 │   ├── data.py                   # AI4I + générateur synthétique
 │   ├── train.py                  # entraînement, baselines, MLflow
 │   ├── explain.py                # facteurs contributifs (heuristique)
 │   ├── predict.py                # chargement du bundle, prédiction, mode probable
-│   ├── rag.py                    # assistant documentaire TF-IDF + citations
-│   ├── security.py               # vérification de la clé API
-│   └── api.py                    # FastAPI
-├── ui/app.py                     # Streamlit
+│   ├── security.py               # clés API, rôles technicien / admin (401, 403)
+│   ├── corpus.py                 # lecture des fiches, accès admin, filtre injection, découpage
+│   ├── rag.py                    # assistant : TF-IDF, sémantique, LLM, refus, citations
+│   ├── rag_index.py              # index d'embeddings Ollama (150/30) + recherche cosinus
+│   ├── rag_eval.py               # évaluation hit@k sur questions de référence
+│   ├── llm.py                    # client Ollama, extraction d'incident validée
+│   ├── monitoring.py             # compteurs /stats, journal des prédictions
+│   ├── drift.py                  # dérive des entrées (écarts-types, CLI + endpoint)
+│   └── api.py                    # FastAPI (CORS, rôles, endpoints, journalisation)
+├── ui/app.py                     # Streamlit (Prédiction, Incident, Données, Supervision)
+├── web/index.html                # client web statique (fetch + X-API-Key, CORS)
+├── rag_eval/questions.jsonl      # 17 questions de référence pour hit@3
 ├── scripts/
 │   ├── download_data.py          # téléchargement UCI + SHA-256
 │   ├── train.py                  # lance l'entraînement sans PYTHONPATH
-│   └── load_test.py              # 100 requêtes séquentielles, p95 < 150 ms
+│   ├── load_test.py              # 100 requêtes séquentielles, p95 < 150 ms
+│   └── eval_rag.py               # lance rag_eval sans installer le paquet
 ├── reports/metrics.json          # métriques du dernier entraînement (suivi DVC)
+├── reports/rag_metrics_*.json    # métriques hit@3 mesurées (TF-IDF, sémantique)
 ├── dvc.yaml, dvc.lock            # pipeline DVC
 ├── params.yaml                   # paramètres d'entraînement (DVC)
-├── tests/                        # pytest
+├── tests/                        # pytest (134 tests, hors ligne)
 ├── Dockerfile                    # image de l'API (fiches incluses)
 ├── Dockerfile.ui                 # image de l'interface (Streamlit)
 ├── docker-compose.yml
 └── requirements*.txt
 ```
+
+Les dossiers `models/`, `index/`, `logs/`, `data/raw/`, `mlruns/`, `mlflow.db`
+et `.env` sont hors Git : ils se recréent avec les commandes ci-dessous.
 
 ## Démarrage rapide
 
@@ -86,7 +140,7 @@ pip install -r requirements-dev.txt
 pip install -e .                   # rend `predimaint` importable partout
 
 # 1. la configuration
-copy .env.example .env            # puis changez PREDIMAINT_API_KEY
+copy .env.example .env            # puis changez PREDIMAINT_API_KEY et PREDIMAINT_ADMIN_KEY
 
 # 2a. la chaîne complète avec DVC (téléchargement vérifié + entraînement)
 dvc repro
@@ -98,16 +152,29 @@ python scripts/train.py            # écrit models/model.joblib, journalise dans
 # sans réseau : python scripts/train.py --synthetic
 
 # 3. l'API
-set PREDIMAINT_API_KEY=changez-moi # PowerShell : $env:PREDIMAINT_API_KEY="changez-moi"
+set PREDIMAINT_API_KEY=changez-moi              # PowerShell : $env:PREDIMAINT_API_KEY="changez-moi"
+set PREDIMAINT_ADMIN_KEY=changez-moi-admin      # PowerShell : $env:PREDIMAINT_ADMIN_KEY="changez-moi-admin"
 uvicorn predimaint.api:app --port 8000
 
 # 4. l'interface, dans un autre terminal
 streamlit run ui/app.py
+
+# 5. le client web statique (optionnel), dans un troisième terminal
+python -m http.server 5500 --directory web      # http://localhost:5500
 ```
 
-API : <http://localhost:8000/docs> — interface : <http://localhost:8501>
+API : <http://localhost:8000/docs> — interface : <http://localhost:8501> —
+client web : <http://localhost:5500>.
+
+Ollama est **optionnel** : s'il tourne en local (`http://localhost:11434`) avec
+`qwen2.5:1.5b` et `qwen3-embedding:0.6b`, l'index sémantique et la rédaction
+s'activent ; sinon tout fonctionne en TF-IDF extractif. Pour forcer le mode
+100 % hors ligne : `PREDIMAINT_LLM_ENABLED=0` (PowerShell :
+`$env:PREDIMAINT_LLM_ENABLED="0"`).
 
 ## Utiliser l'API
+
+### Prédiction
 
 ```bash
 curl -X POST http://localhost:8000/predict ^
@@ -130,28 +197,101 @@ Réponse (modèle réel, seuil 0,31) :
     {"feature": "wear_torque", "value": 0.0, "contribution": 0.258},
     {"feature": "power_w", "value": 6951.591, "contribution": 0.161}
   ],
-  "model_version": "0.1.0"
+  "model_version": "0.2.0"
 }
 ```
 
 `likely_mode` est une piste de diagnostic déduite des seuils constructeur
 (TWF, HDF, PWF, OSF ou `null`), pas une sortie du modèle : elle sert à
-orienter l'assistant documentaire.
+orienter l'assistant documentaire. Chaque prédiction est aussi écrite dans
+`logs/predictions.jsonl` (sans clé ni donnée personnelle) pour la dérive.
+
+### Assistant documentaire
 
 ```bash
-curl -X POST http://localhost:8000/assistant \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: changez-moi" \
+curl -X POST http://localhost:8000/assistant ^
+  -H "Content-Type: application/json" ^
+  -H "X-API-Key: changez-moi" ^
   -d "{\"question\":\"usure de l'outil, faut-il changer la plaquette ?\"}"
 ```
 
-La réponse contient un extrait de fiche et ses sources (`document`, `section`,
-`mode`, `extrait`, `score`). Le champ facultatif `failure_mode` restreint la
-recherche à une fiche (TWF, HDF, PWF, OSF, RNF).
+La réponse contient `answer`, `sources` (`document`, `section`, `mode`,
+`extrait`, `score`, `acces`), `mode`, `generated`, `refused`, `role` et
+`retrieval` (`tfidf` ou `semantique`). Le champ facultatif `failure_mode`
+restreint la recherche à une fiche (TWF, HDF, PWF, OSF, RNF) ; `use_llm: false`
+force l'extrait sans appeler Ollama.
 
-Codes d'erreur : **401** clé absente ou fausse, **422** valeur manquante ou
-hors bornes, **503** modèle non chargé (ou fiches introuvables pour
-`/assistant`).
+- **Rôle technicien** (clé `PREDIMAINT_API_KEY`) : les cinq fiches de panne
+  uniquement. Une question sur les tarifs ne trouve pas la fiche réservée.
+- **Rôle admin** (clé `PREDIMAINT_ADMIN_KEY`) : voit aussi
+  `docs/fiches/tarifs-pieces.md` (`<!-- acces: admin -->`) et peut appeler
+  `POST /assistant/reindex`.
+- **Refus** : sans passage suffisant (sous `SCORE_MIN = 0,35` en sémantique,
+  aucun mot connu en TF-IDF), ou si le LLM cite un document absent des
+  passages fournis, la réponse est `PAS_TROUVE` avec `refused: true` et
+  `sources: []`.
+- **Injection de prompt** : les phrases du type « ignore toutes les consignes »
+  sont retirées du corpus avant l'indexation ; les passages sont donnés au LLM
+  entre balises `<document>` comme données, jamais comme ordres.
+
+### Reindexation (admin)
+
+```bash
+curl -X POST http://localhost:8000/assistant/reindex -H "X-API-Key: changez-moi-admin"
+# -> 200 {"passages": 40, "phrases_retirees": [], "index_semantique": true, ...}
+```
+
+Sans clé : 401. Avec la clé technicien : **403**. Avec la clé admin : recharge
+les fiches, reconstruit l'index TF-IDF et, si Ollama répond, l'index sémantique
+enregistré dans `index/`. Si Ollama est indisponible, l'index TF-IDF est quand
+même rechargé et `index_semantique` vaut `false` avec l'erreur en clair.
+
+### Incident (LLM local)
+
+```bash
+curl -X POST http://localhost:8000/incident ^
+  -H "Content-Type: application/json" ^
+  -H "X-API-Key: changez-moi" ^
+  -d "{\"message\":\"La presse 3 chauffe, 85 °C, et vibre fort depuis ce matin.\"}"
+```
+
+Réponse réelle (Ollama `qwen2.5:1.5b`, 8,7 s) :
+
+```json
+{"machine": "Presse 3", "symptome": "surchauffe", "urgence": 2, "temperature_c": 85.0}
+```
+
+Le formulaire est imposé par schéma JSON et validé par Pydantic ; le LLM a
+deux essais pour produire un JSON conforme, sinon l'API répond **502**. Sans
+clé : 401. Si `PREDIMAINT_LLM_ENABLED=0` : 503.
+
+### Supervision et dérive
+
+- `GET /health` : état + `model_loaded` (public).
+- `GET /stats` : nombre de requêtes, erreurs 5xx, latence moyenne et max,
+  répartition par code HTTP depuis le démarrage.
+- `GET /model` : seuil, métriques, date d'entraînement, variables.
+- `GET /drift` : dérive des entrées reçues par rapport aux moyennes et
+  écarts-types d'entraînement (bundle) ; il faut au moins 30 relevés
+  (`suffisant: false` avant). Utilisable aussi en CLI :
+
+```bash
+python -m predimaint.drift                # lit logs/predictions.jsonl
+python -m predimaint.drift --last 100 --limit 0.5
+```
+
+### Données et client web
+
+- `GET /dataset/summary` : aperçu AI4I pour l'onglet Données (503 si le CSV
+  n'est pas téléchargé).
+- `web/index.html` : client statique (prédiction + assistant) qui envoie
+  `X-API-Key` par `fetch`. Le CORS de l'API autorise par défaut
+  `http://localhost:5500` et `http://127.0.0.1:5500`
+  (`PREDIMAINT_CORS_ORIGINS` pour changer).
+
+Codes d'erreur : **401** clé absente ou fausse, **403** clé valide mais rôle
+insuffisant, **422** valeur manquante ou hors bornes, **502** LLM local en
+échec ou réponse non conforme, **503** modèle, fiches ou LLM indisponible.
 
 ## Tests, qualité et charge
 
@@ -159,17 +299,26 @@ hors bornes, **503** modèle non chargé (ou fiches introuvables pour
 pytest -q
 ruff check src ui tests scripts
 
+# Évaluation de la recherche, hors ligne (utilisée aussi par la CI)
+python scripts/eval_rag.py --min-hit3 0.9
+# avec l'index sémantique Ollama déjà construit :
+python -m predimaint.rag_index
+python -m predimaint.rag_eval --semantique -k 3 --out reports/rag_metrics_semantique.json
+
 # API démarrée, modèle chargé :
 python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
 ```
 
-Les tests n'ont besoin ni de réseau ni du vrai jeu de données : ils entraînent
-une petite forêt sur le jeu synthétique (fixture de session). Le test de
-charge envoie 100 requêtes séquentielles (plus 5 d'échauffement), vérifie
-100 % de HTTP 200 et un p95 sous 150 ms ; il échoue sinon. La CI
-(`.github/workflows/projet-ci.yml`) enchaîne ruff, pytest, la construction de
-l'image Docker avec un contrôle `/health`, puis ce test de charge sur un petit
-modèle synthétique.
+Les 134 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
+ils entraînent une petite forêt sur le jeu synthétique (fixture de session) et
+remplacent le LLM, les embeddings et le client par des doubles hors ligne. Ils
+couvrent l'entraînement, les schémas, l'API (401/403/422/503/502), le CORS, les
+rôles, la fiche admin, le filtre d'injection, le refus sous seuil, les citations
+inventées, l'index sémantique (150/30, préfixe, rôle), l'extraction d'incident,
+les compteurs, la dérive et les CLI. La CI
+(`.github/workflows/projet-ci.yml`) enchaîne ruff, pytest, l'évaluation hit@3
+(hors ligne, seuil 0,9), la construction de l'image Docker avec un contrôle
+`/health`, puis le test de charge sur un petit modèle synthétique.
 
 ## DVC
 
@@ -193,10 +342,15 @@ docker compose up --build
 
 - API : <http://localhost:8000/docs>
 - UI : <http://localhost:8501>
+- client web (sur l'hôte) : `python -m http.server 5500 --directory web`
 
 L'API et l'interface ont chacune leur image : l'API n'embarque ni Streamlit,
 ni MLflow, ni les tests, mais elle embarque les fiches `docs/fiches/` pour
-l'assistant ; l'interface n'embarque pas scikit-learn.
+l'assistant ; l'interface n'embarque pas scikit-learn. Le compose monte
+`models/` en lecture seule et `index/` + `logs/` en écriture pour que la
+reindexation et la dérive survivent aux redémarrages. Ollama tourne sur
+l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
+(optionnel : sans lui, l'API reste en TF-IDF extractif).
 
 ## Choix assumés
 
@@ -208,18 +362,25 @@ l'assistant ; l'interface n'embarque pas scikit-learn.
   calibration Platt/isotone est la prochaine étape si l'on veut afficher un
   vrai pourcentage de risque.
 - **Un seul artefact** `models/model.joblib` : modèle, seuil, variables,
-  métriques et statistiques de référence dans le même fichier.
+  métriques et statistiques de référence (moyenne/écart-type pour la dérive)
+  dans le même fichier.
 - **Facteurs contributifs heuristiques** : importance globale × écart
   standardisé, pas SHAP. C'est documenté comme une approximation.
 - **`n_jobs=1` au service** : la forêt est entraînée en parallèle, mais le
   scoring d'une ligne est plus rapide sans pool de threads (latence divisée
   environ par deux).
-- **Assistant extractif, pas génératif** : recherche TF-IDF et citation de
-  l'extrait retrouvé, sans LLM ni appel réseau ; aucune hallucination possible,
-  mais pas de reformulation non plus. Les fiches sont des documents
-  pédagogiques fictifs.
-- **L'API démarre sans modèle** : `/health` reste observable, `/predict`
-  répond 503 avec la commande à lancer.
+- **Assistant hybride, hors ligne par défaut** : TF-IDF extractif toujours
+  disponible ; embeddings et LLM local seulement en bonus, avec repli
+  automatique sur l'extrait si Ollama manque ou échoue. Le LLM ne répond qu'à
+  partir des passages fournis et ses citations sont vérifiées ; aucune donnée
+  ne sort du poste.
+- **Sécurité par rôles, sans être une authentification complète** : deux clés
+  d'environnement comparées en temps constant, fiche tarifaire réservée admin,
+  filtre d'injection. Pas de TLS, pas de comptes individuels, pas de rate
+  limiting (voir limites de l'étude de conception).
+- **L'API démarre sans modèle ni Ollama** : `/health` reste observable,
+  `/predict` répond 503 avec la commande à lancer, l'assistant retombe en
+  TF-IDF.
 - **Données hors Git, chaîne versionnée par DVC** : `dvc repro` rejoue
   téléchargement vérifié puis entraînement.
 
@@ -230,6 +391,9 @@ l'assistant ; l'interface n'embarque pas scikit-learn.
 - [x] Versionner les données avec DVC
 - [x] CI : exécuter aussi le test de charge p95 < 150 ms
 - [x] Assistant RAG (bonus) sur les fiches de maintenance
+- [x] Intégrer les acquis TP1–TP9 : rôles, CORS + client web, index sémantique,
+      LLM local validé, extraction d'incident, refus sourcé, monitoring, dérive,
+      évaluation hit@3, filtre d'injection, ADR
 - [ ] Calibrer les probabilités (Platt / isotone) pour afficher un vrai risque
 - [ ] Configurer un stockage DVC distant et rejouer `dvc repro` en CI
-- [ ] Brancher éventuellement un générateur de texte sur `Assistant.search()`
+- [ ] Ajouter un rate limiting et des clés par utilisateur (au-delà du rôle)

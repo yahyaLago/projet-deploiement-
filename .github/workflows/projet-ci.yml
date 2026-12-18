@@ -40,6 +40,9 @@ jobs:
       - name: Lancer les tests
         run: pytest -q
 
+      - name: Evaluer la recherche documentaire (hit@3 >= 0,9, hors ligne)
+        run: python scripts/eval_rag.py --min-hit3 0.9 --out reports/rag_metrics_tfidf.json
+
   image-docker:
     name: build de l'image
     runs-on: ubuntu-latest

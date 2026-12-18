@@ -10,3 +10,5 @@ scikit-learn==1.8.0
 pandas==2.2.0
 numpy==1.26.4
 joblib==1.5.3
+# Appels au LLM local Ollama (/api/chat, /api/embed) et client de test.
+httpx==0.28.1

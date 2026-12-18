@@ -17,6 +17,12 @@ data/raw/*
 models/*
 !models/.gitkeep
 
+# Index semantique (reconstruit avec python -m predimaint.rag_index)
+index/
+
+# Journaux de predictions (matiere de la detection de derive)
+logs/
+
 # Suivi MLflow local
 mlruns/
 mlflow.db
