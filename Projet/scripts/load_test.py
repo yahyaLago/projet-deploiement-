@@ -9,6 +9,11 @@ Usage :
     python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
     set PREDIMAINT_API_KEY=changez-moi && python scripts/load_test.py
 
+Attention : l'API limite par defaut les requetes par utilisateur
+(PREDIMAINT_RATE_LIMIT=60/min). Pour un test de charge sequentiel, demarrer
+l'API avec PREDIMAINT_RATE_LIMIT=0 (illimite), sinon les requetes au-dela du
+quota recoivent 429.
+
 Code de sortie : 0 si les criteres sont tenus, 1 sinon, 2 si configuration
 incomplete (cle absente, API injoignable).
 """

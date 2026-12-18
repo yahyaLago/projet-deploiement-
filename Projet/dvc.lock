@@ -14,7 +14,7 @@ stages:
       size: 522048
   train:
     cmd: python scripts/train.py --data data/raw/ai4i2020.csv --n-estimators 300 --test-size
-      0.2 --seed 42 --metrics-out reports/metrics.json
+      0.2 --seed 42 --calibration platt --metrics-out reports/metrics.json
     deps:
     - path: scripts/train.py
       hash: md5
@@ -22,20 +22,21 @@ stages:
       size: 589
     - path: src/predimaint
       hash: md5
-      md5: 389193d1cb42410e0a9eb475a874dc79.dir
-      size: 112413
-      nfiles: 19
+      md5: 944622bce61a0cb6aa4f7c5cc990959d.dir
+      size: 124480
+      nfiles: 21
     params:
       params.yaml:
+        train.calibration: platt
         train.n_estimators: 300
         train.seed: 42
         train.test_size: 0.2
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: f475a5225e5616b01db3964720c1b7c4
-      size: 5510240
+      md5: c04abedd6f1d0ec83156040ef8636ffd
+      size: 5510782
     - path: reports/metrics.json
       hash: md5
-      md5: 97ca6a3aed2bcea387c0aadd0a9a7d8f
-      size: 361
+      md5: ba41235cb965108cc3ff1c57f3aa6fa8
+      size: 389

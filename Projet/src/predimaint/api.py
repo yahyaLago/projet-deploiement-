@@ -12,6 +12,10 @@ Endpoints :
 - `POST /assistant/reindex`   : recharge les fiches et l'index (cle admin, 403 sinon) ;
 - `POST /incident`            : message libre -> incident structure par le LLM local.
 
+Les routes protegees exigent `X-API-Key` ; le nom de l'utilisateur associe et
+son quota par minute (`PREDIMAINT_RATE_LIMIT`) sont verifies avant la route
+(401 si cle invalide, 429 avec `Retry-After` si quota depasse).
+
 L'API demarre meme sans modele ou sans Ollama : `/health` reste observable et
 les routes concernees repondent 503 avec un message actionnable. C'est plus
 facile a diagnostiquer qu'un conteneur qui refuse de demarrer.
@@ -74,10 +78,10 @@ async def lifespan(app: FastAPI):
     app.state.predictor = None
     app.state.assistant = None
 
-    if not settings.api_key:
+    if not settings.api_keys:
         logger.warning(
-            "PREDIMAINT_API_KEY absente : les routes protegees repondront 500 "
-            "tant que la cle n'est pas configuree."
+            "Aucune cle API configuree : les routes protegees repondront 500 "
+            "tant que PREDIMAINT_API_KEY ou PREDIMAINT_API_KEYS n'est pas definie."
         )
 
     try:
@@ -175,8 +179,15 @@ async def log_requests(request: Request, call_next):
     response = await call_next(request)
     ms = (time.perf_counter() - debut) * 1000
     stats.record(response.status_code, ms)
+    utilisateur = getattr(request.state, "utilisateur", None)
+    suffixe = f" user={utilisateur}" if utilisateur else ""
     logger.info(
-        "%s %s %d %.1f ms", request.method, request.url.path, response.status_code, ms
+        "%s %s %d %.1f ms%s",
+        request.method,
+        request.url.path,
+        response.status_code,
+        ms,
+        suffixe,
     )
     return response
 

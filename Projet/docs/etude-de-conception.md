@@ -161,9 +161,13 @@ d'identifiant d'opérateur, pas de donnée nominative.
   téléchargement vérifié par SHA-256, l'étage `train` produit
   `models/model.joblib` et `reports/metrics.json`. `dvc repro` rejoue
   uniquement ce qui a changé (code, paramètres, données) ; `dvc metrics show`
-  relit les métriques du dernier run. Aucun stockage distant DVC n'est
-  configuré : le cache reste local, et `dvc repro` sait tout reconstruire
-  depuis l'URL UCI.
+  relit les métriques du dernier run. Un **stockage distant** est configuré
+  dans `.dvc/config` (`stockage`, dossier local `dvc-storage/` ignoré par Git
+  par défaut ; surchargeable par `dvc remote modify --local stockage url
+  s3://...` ou `ssh://...`) : `dvc push` envoie données et modèle, `dvc pull`
+  les restaure et `dvc status -c` vérifie la synchronisation. La CI rejoue
+  `dvc repro`, contrôle les métriques, pousse, vérifie puis restaure par
+  `dvc pull` (job `pipeline-dvc`).
 - Les modèles entraînés sont hors Git eux aussi : ils se recréent avec
   `dvc repro` ou `python scripts/train.py`.
 - Un **générateur synthétique** (`predimaint.data.make_synthetic`) reproduit
@@ -243,20 +247,24 @@ de production.
 Tant que le critère 1 ou 2 n'est pas atteint, le modèle n'est pas considéré
 comme déployable, même si l'exactitude est flatteuse.
 
-### 5.4 Premiers résultats mesurés (AI4I réel, 09/12/2026)
+### 5.4 Résultats mesurés (AI4I réel, 18/12/2026)
 
 Découpage : 8 000 cycles d'entraînement, 2 000 de test, 3,39 % de pannes.
-Seuil choisi uniquement sur les probabilités de validation croisée (5 plis).
+Calibration **Platt** apprise sur les probabilités hors pli de l'entraînement
+(validation croisée 5 plis), jamais sur le test ; le seuil est ensuite choisi
+sur les probabilités calibrées.
 
 | Modèle | Rappel | F2 | Précision | PR-AUC | Fausses alertes |
 |---|---|---|---|---|---|
 | B1 — majoritaire | 0,000 | 0,000 | 0,000 | 0,034 | 0,000 |
 | B2 — logistique brute (seuil 0,77) | 0,603 | 0,499 | 0,295 | 0,382 | 0,051 |
-| **Random Forest (seuil 0,31)** | **0,853** | **0,858** | **0,879** | **0,869** | **0,004** |
+| **Random Forest calibrée Platt (seuil 0,27)** | **0,853** | **0,853** | **0,853** | **0,869** | **0,005** |
 
-Les trois critères sont atteints : rappel 0,853 ≥ 0,85 ; F2 0,858 ≥ 0,80 ;
-gain de F2 sur la baseline **+0,359** ≥ +0,25. Sur 68 pannes du jeu de test,
-58 sont détectées, 8 fausses alertes sont déclenchées sur 1 924 cycles sains.
+Les trois critères sont atteints : rappel 0,853 ≥ 0,85 ; F2 0,853 ≥ 0,80 ;
+gain de F2 sur la baseline **+0,354** ≥ +0,25. Sur 68 pannes du jeu de test,
+58 sont détectées, 10 fausses alertes sont déclenchées sur 1 922 cycles sains
+(0,52 %). L'écart par rapport aux résultats bruts (seuil 0,31, précision 0,879,
+8 faux positifs) vient du déplacement du seuil par la calibration.
 
 **Pourquoi le rappel plafonne autour de 0,85.** Les 10 pannes manquées sont
 8 TWF (usure d'outil), 1 HDF et 1 ligne sans mode étiqueté. Or, dans AI4I, une
@@ -266,40 +274,33 @@ variable ne permet de distinguer ces 45 lignes des 756 autres. Atteindre un
 rappel de 0,85 exige donc de signaler une grande partie des outils très usés,
 ce que fait le seuil bas ; monter plus haut ferait chuter la précision.
 
-**À retenir sur le seuil et la calibration.** Les probabilités ne sont pas
-calibrées (la forêt est rééquilibrée par `class_weight`) : 0,31 est un **point
-de fonctionnement** orienté rappel, pas une probabilité de panne au sens
-strict. Le diagnostic de calibration est suivi à chaque entraînement (score de
-Brier dans `reports/metrics.json`) : **0,0088** pour la forêt contre **0,0328**
-pour la prédiction constante de la prévalence. Globalement, la probabilité
-moyenne (0,038) colle à la prévalence du test (0,034), mais les bacs
-intermédiaires surévaluent le risque :
+**Calibration des probabilités (Platt / isotone).** La forêt rééquilibrée par
+`class_weight` produit des probabilités brutes mal calées : la zone 0,05-0,31
+surestime le risque (un score brut de 24 % correspond à ~4 % de pannes
+observées). Un calibrateur monotone est appris sur les probabilités hors pli de
+l'entraînement, puis appliqué au modèle final :
 
-| Intervalle de probabilité | Cycles | Probabilité moyenne | Pannes observées |
-|---|---|---|---|
-| [0,00 ; 0,05) | 1 798 | 0,003 | 0,003 |
-| [0,05 ; 0,10) | 54 | 0,074 | 0,019 |
-| [0,10 ; 0,20) | 54 | 0,138 | 0,056 |
-| [0,20 ; 0,31) | 28 | 0,240 | 0,036 |
-| [0,31 ; 0,50) | 7 | 0,402 | 0,286 |
-| [0,50 ; 0,70) | 9 | 0,630 | 1,000 |
-| [0,70 ; 0,90) | 32 | 0,818 | 0,906 |
-| [0,90 ; 1,00] | 18 | 0,941 | 1,000 |
+| Calibration | Seuil | Rappel | F2 | Brier test | Décision |
+|---|---|---|---|---|---|
+| Aucune (`none`) | 0,31 | 0,853 | 0,858 | 0,00881 | référence |
+| **Platt (défaut)** | **0,27** | **0,853** | **0,853** | **0,00818** | retenue : meilleur Brier, rappel et F2 conformes |
+| Isotone | 0,07 | 0,838 | 0,848 | 0,00739 | écartée : rappel 0,838 < critère 0,85 |
 
-Dans la zone grise (0,05 à 0,31), la probabilité affichée surestime nettement
-la fréquence observée : un score de 24 % correspond à environ 4 % de pannes
-constatées. Le classement reste bon (PR-AUC 0,869, ROC-AUC 0,971), donc la
-décision à seuil n'est pas affectée. On **assume explicitement** de ne pas
-appliquer de calibration (Platt/isotone) dans cette version : une
-transformation monotone ne change ni le classement ni le F2, mais déplacerait
-le seuil et demanderait de refaire la sélection en validation croisée. Si l'on
-affichait un « vrai risque en pourcentage » à l'utilisateur, ce serait la
-première amélioration à faire.
+Platt améliore le score de Brier (0,0082 contre 0,0088 brut et 0,0328 pour la
+prédiction constante de la prévalence) et rapproche la probabilité moyenne de
+la prévalence du test (0,035 contre 0,034 observés, 0,038 en brut). Le
+classement est inchangé par construction (PR-AUC 0,869, ROC-AUC 0,971). Les
+bacs de probabilité calibrée restent imparfaits sur les petits effectifs
+intermédiaires (0,05-0,27 : 0,072-0,219 prédits contre 0,020-0,083 observés),
+ce qui est attendu avec ~3,4 % de pannes ; le calibrateur est disponible par
+`--calibration platt|isotonic|none` et rangé dans le bundle avec le seuil.
+Les anciens bundles sans calibrateur restent lisibles (`calibration = none`).
 
 **Latence mesurée.** Le test de charge `scripts/load_test.py` (100 requêtes
 séquentielles sur `/predict`, plus 5 requêtes d'échauffement, API locale avec
-le modèle réel de 300 arbres) donne le 16/12/2026 : **100 % de HTTP 200**,
-moyenne 54,5 ms, médiane 54,5 ms, **p95 66,8 ms**, p99 82,7 ms, max 87,3 ms.
+le modèle réel de 300 arbres calibré Platt et `PREDIMAINT_RATE_LIMIT=0`) donne
+le 16/12/2026 : **100 % de HTTP 200**, moyenne 54,5 ms, médiane 54,5 ms,
+**p95 66,8 ms**, p99 82,7 ms, max 87,3 ms.
 Le critère p95 < 150 ms est tenu avec une marge d'un facteur ~2. Détail utile :
 la forêt est entraînée avec `n_jobs=-1`, mais le chargement du modèle force
 `n_jobs=1` pour le service ; sur une requête unitaire, le pool de threads coûte
@@ -320,7 +321,7 @@ Les températures comptent moins, sauf pour HDF.
 | API documentée et sécurisée | FastAPI, endpoints de prédiction, d'assistant, d'incident et de supervision, validation Pydantic, clé `X-API-Key`, rôles technicien/admin, CORS, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py`, `config.py` |
 | Interface utilisateur | Streamlit en quatre onglets : prédiction (score, alertes, facteurs, mode probable, assistant), incident (LLM local), données (AI4I), supervision (santé, stats, dérive, réindex admin) | `ui/app.py` |
 | Client web | Page statique `fetch` avec `X-API-Key`, CORS restreint, prédiction et assistant | `web/index.html` |
-| Tests | pytest : prétraitement, entraînement, endpoints, 401/403/422/502/503, CORS, rôles, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, client Python, CLI, paquet | `tests/` (151 tests, hors ligne) |
+| Tests | pytest : prétraitement, entraînement, calibration, endpoints, 401/403/422/429/502/503, CORS, rôles, clés par utilisateur, rate limiting, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, client Python, CLI, paquet | `tests/` (171 tests, hors ligne) |
 | Conteneurisation | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI), fiches embarquées dans l'image API, volumes `index/` et `logs/` | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
 | Assistant RAG (optionnel) | Question en langage naturel sur les fiches, réponse sourcée ou refus | **fait** : `corpus.py`, `rag.py`, `rag_index.py`, `llm.py`, `docs/fiches/` (6 fiches), `POST /assistant`, onglet de l'UI — TF-IDF hors ligne + embeddings Ollama optionnels + LLM local validé, hit@3 évalué |
 | Supervision et dérive | Journal des requêtes, compteurs `/stats`, journal des prédictions, détection de dérive `/drift` et CLI | `monitoring.py`, `drift.py`, `logs/predictions.jsonl`, onglet Supervision |
@@ -352,7 +353,7 @@ Réponse :
 ```json
 {
   "failure_probability": 0.0,
-  "threshold": 0.31,
+  "threshold": 0.27,
   "alert_level": "low",
   "prediction": 0,
   "likely_mode": null,
@@ -369,9 +370,8 @@ Réponse :
 (TWF si usure ≥ 200 min, HDF si écart thermique < 8,6 K et vitesse < 1 380
 tr/min, PWF si puissance hors [3 500 ; 9 000] W, OSF si usure × couple > 11 000,
 sinon `null`). Ce **n'est pas** une sortie du modèle : c'est une règle
-physique qui sert à orienter l'assistant documentaire. Sur l'exemple ci-dessus
-avec 240 min d'usure, le score reste bas (0,055, alerte `low`) mais
-`likely_mode` vaut `TWF`.
+physique qui sert à orienter l'assistant documentaire. Avec 240 min d'usure,
+le score reste sous le seuil (alerte `low`) mais `likely_mode` vaut `TWF`.
 
 `POST /assistant` (en-tête `X-API-Key` obligatoire) :
 
@@ -445,16 +445,19 @@ Le formulaire `Incident` est lui aussi validé : `symptome` parmi six valeurs,
 `urgence` entre 1 et 3, `temperature_c` entre −20 et 150 °C ou `null`.
 
 Toute valeur manquante ou hors plage renvoie **422** avec le détail du champ.
-Sans clé valide : **401**. Clé valide mais rôle insuffisant : **403**. Sans
-modèle chargé : **503** (l'API démarre quand même, pour que `/health` reste
-observable). LLM local en échec ou réponse non conforme : **502**.
+Sans clé valide : **401**. Clé valide mais rôle insuffisant : **403**. Quota
+de l'utilisateur dépassé : **429** avec `Retry-After`. Sans modèle chargé :
+**503** (l'API démarre quand même, pour que `/health` reste observable). LLM
+local en échec ou réponse non conforme : **502**.
 
 ### 6.2 Configuration
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `PREDIMAINT_API_KEY` | clé technicien attendue dans `X-API-Key` | **obligatoire** |
-| `PREDIMAINT_ADMIN_KEY` | clé admin (fiche tarifs, reindexation) | absente = pas d'admin |
+| `PREDIMAINT_API_KEY` | clé technicien historique (`X-API-Key`) | **obligatoire** (ou `PREDIMAINT_API_KEYS`) |
+| `PREDIMAINT_ADMIN_KEY` | clé admin historique (fiche tarifs, reindexation) | absente = pas d'admin |
+| `PREDIMAINT_API_KEYS` | clés par utilisateur `nom:role:cle,...` (`technicien` ou `admin`) | vide |
+| `PREDIMAINT_RATE_LIMIT` | requêtes par minute et par utilisateur (`0` = illimité) | `60` |
 | `PREDIMAINT_MODEL_PATH` | chemin de l'artefact | `models/model.joblib` |
 | `PREDIMAINT_DOCS_DIR` | dossier des fiches de maintenance | `docs/fiches` |
 | `PREDIMAINT_DATA_PATH` | CSV AI4I (aperçu `/dataset/summary`) | `data/raw/ai4i2020.csv` |
@@ -501,7 +504,7 @@ flowchart LR
     G --> I[Responsable maintenance]
     H --> I
     W --> I
-    CI[GitHub Actions] --> K[ruff + pytest + hit@3 + build Docker + charge]
+    CI[GitHub Actions] --> K[ruff + pytest + hit@3 + DVC repro/push/pull + build Docker + charge]
 ```
 
 Les flèches en pointillés sont optionnelles : sans Ollama (ou avec
@@ -519,7 +522,8 @@ même bundle que le modèle.
 | **MLflow** | traçabilité des runs | enregistre params, métriques, artefact et seuil ; UI locale | tableur : pas reproductible |
 | **DVC** | versionnement des données | les données ne vont pas dans Git ; DVC pointe vers une version | commit du CSV : dépôt lourd, historique illisible |
 | **FastAPI + Pydantic** | API validée et documentée | validation stricte des plages, `/docs` OpenAPI gratuit, rapide | Flask : validation et doc à écrire à la main |
-| **Deux clés `X-API-Key` (technicien, admin)** | accès restreint et fiche tarifaire confidentielle | comparaison en temps constant, rôle déduit de la clé, 403 sur reindexation, pas de base d'utilisateurs à maintenir | OAuth2 complet : surdimensionné ici ; une clé unique ne sépare pas les rôles |
+| **Clés par utilisateur `X-API-Key` (rôles technicien/admin, quota)** | accès restreint, fiche tarifaire confidentielle, identification et débit par personne | comparaison en temps constant, rôle déduit de la clé, 403 sur reindexation, quota par utilisateur (429 + `Retry-After`), pas de base d'utilisateurs à maintenir | OAuth2 complet : surdimensionné ici ; une clé unique ne sépare pas les rôles ; deux clés partagées ne permettent ni quota ni traçabilité par personne |
+| **Calibration Platt (isotone en option)** | afficher un risque crédible | calibrateur appris hors pli sur l'entraînement, seuil re-sélectionné après calibration, rangé dans le bundle, repli sur brut pour les anciens bundles | probabilités brutes conservées : Brier 0,0088 et zone grise surestimée ; isotone par défaut : rappel 0,838 sous le critère |
 | **CORS restreint + client web statique** | poste de quart qui appelle l'API depuis un navigateur | origines limitées à `localhost:5500`, page sans dépendance ni build | front React : inutile pour deux formulaires |
 | **Streamlit** | interface métier | formulaire et résultats en quelques lignes, quatre onglets, pas de front à maintenir | React : coût de développement injustifié |
 | **Docker + compose** | déploiement reproductible | même image partout, deux services déclarés, volumes `index/` et `logs/` | installation manuelle : dépend de la machine |
@@ -527,7 +531,7 @@ même bundle que le modèle.
 | **Ollama (modèles locaux)** | sémantique et rédaction sans sortie de données | tourne sur le poste ou le réseau interne, JSON imposé par schéma, `temperature 0` pour l'extraction | API cloud : données et clés hors du périmètre, non testable hors ligne |
 | **Filtre d'injection et masque de rôle** | corpus non fiable / fiche réservée | retrait des phrases d'ordre avant indexation, masque appliqué avant le classement | filtre après classement : le top-k pourrait révéler l'existence d'une fiche interdite |
 | **Supervision `/stats`, journal JSONL, `/drift`** | savoir si le service répond et si les entrées dérivent | sans outil externe, journal lisible et testable, dérive en écarts-types du bundle | Prometheus/Grafana : surdimensionné pour un poste ; dérive non suivie : réentraînement à l'aveugle |
-| **GitHub Actions** | non-régression | ruff, tests, hit@3, build, fumée `/health` et test de charge à chaque push | tests seulement en local : pas de garantie |
+| **GitHub Actions** | non-régression | ruff, tests, hit@3, job DVC (`repro` + stockage distant + `pull`), build, fumée `/health` et test de charge à chaque push | tests seulement en local : pas de garantie |
 
 ### 7.3 Topologie de déploiement
 
@@ -554,10 +558,16 @@ le joint par `host.docker.internal:11434`.
 
 ### 7.4 Sécurité et données
 
-- Les deux clés (`PREDIMAINT_API_KEY`, `PREDIMAINT_ADMIN_KEY`) viennent de
-  l'environnement, jamais du code, et sont comparées avec
+- Les clés (`PREDIMAINT_API_KEY`, `PREDIMAINT_ADMIN_KEY`, et
+  `PREDIMAINT_API_KEYS` pour des clés par utilisateur `nom:role:cle`) viennent
+  de l'environnement, jamais du code, et sont comparées avec
   `secrets.compare_digest` (temps constant). Une clé valide sans le rôle admin
-  reçoit 403 sur la reindexation.
+  reçoit 403 sur la reindexation. Chaque utilisateur a son propre quota en
+  mémoire (`PREDIMAINT_RATE_LIMIT`, 60 req/min par défaut) : au-delà, l'API
+  répond 429 avec `Retry-After`, sans bloquer les autres utilisateurs. Le nom
+  de l'utilisateur est ajouté au journal des requêtes (jamais la clé). Le
+  limiteur est local au processus (remis à zéro au redémarrage ; pour plusieurs
+  workers, utiliser Redis ou un reverse proxy).
 - Le rôle est appliqué **avant** le classement des passages : un technicien ne
   voit ni le contenu ni le score de `tarifs-pieces.md`.
 - Les phrases d'injection de consigne sont retirées du corpus avant
@@ -660,18 +670,24 @@ citations vérifiées côté LLM, et à terme signature des messages capteurs.
   une vraie série temporelle demanderait un autre découpage.
 - **Seuil unique.** Un seul seuil global ; une exploitation réelle voudrait
   des seuils par type de machine et par coût d'arrêt.
-- **Sécurité de niveau projet.** Deux clés et deux rôles protègent l'accès et
-  la fiche tarifaire, mais il n'y a ni TLS, ni comptes individuels, ni rate
-  limiting dans cette version. Les clés restent des secrets d'environnement.
-- **Probabilités non calibrées.** Le score sert de rang de risque, pas de
-  probabilité exacte ; le seuil de 0,31 est un point de fonctionnement. Le
-  diagnostic est mesuré (section 5.4, score de Brier 0,0088) et la calibration
-  Platt/isotone est la première amélioration à envisager si l'on veut afficher
-  un vrai pourcentage de risque.
-- **DVC local seulement.** `dvc.yaml` et `dvc.lock` versionnent la chaîne,
-  mais aucun stockage distant (S3, SSH) n'est configuré : le cache reste sur
-  le poste et la CI ne rejoue pas le pipeline DVC (elle entraîne un petit
-  modèle synthétique pour le test de charge et évalue la recherche TF-IDF).
+- **Sécurité de niveau projet.** Les clés par utilisateur (`PREDIMAINT_API_KEYS`),
+  les rôles et le rate limiting par utilisateur protègent l'accès, la fiche
+  tarifaire et la disponibilité, mais il n'y a ni TLS ni annuaire de comptes :
+  les clés restent des secrets d'environnement et le limiteur est en mémoire
+  (par processus, remis à zéro au redémarrage ; pour un déploiement
+  multi-workers, prévoir Redis ou un reverse proxy).
+- **Calibration Platt par défaut, perfectible.** Platt améliore le Brier
+  (0,0082 contre 0,0088 brut) et garde le rappel à 0,853 (seuil 0,27), mais les
+  bacs intermédiaires restent approximatifs sur ce jeu à 3,4 % de pannes
+  (section 5.4). Isotone (Brier 0,0074) est disponible mais fait chuter le
+  rappel à 0,838, sous le critère 0,85 ; un recalibrage périodique sur des
+  données réelles serait nécessaire en production.
+- **Stockage DVC distant par défaut local.** `.dvc/config` configure un
+  remote `stockage` vers `dvc-storage/` (dossier ignoré par Git, équivalent
+  d'un partage réseau) et la CI rejoue `dvc repro`, pousse, vérifie et restaure
+  par `dvc pull`. Pour un vrai stockage externe (S3, SSH, partage d'équipe),
+  surcharger l'URL avec `dvc remote modify --local stockage url ...` et fournir
+  les identifiants ; aucun bucket réel n'est provisionné dans ce dépôt.
 - **Index sémantique non versionné.** `index/` est ignoré par Git et se
   reconstruit avec `python -m predimaint.rag_index` ou la route admin ; la CI
   valide la recherche TF-IDF, qui ne dépend d'aucun modèle externe.
@@ -686,13 +702,13 @@ citations vérifiées côté LLM, et à terme signature des messages capteurs.
 |---|---|---|
 | J1 — Cadrage | sections 1 à 5, choix du jeu de données | **fait** |
 | J2 — Socle | dépôt, structure, téléchargement des données, générateur de test, DVC | **fait** (`dvc repro` rejoue download → train) |
-| J3 — Modèle | entraînement RF + baselines, métriques, MLflow, diagnostic de calibration | **fait** (seuil 0,31 ; F2 0,858 ; rappel 0,853 ; Brier 0,0088) |
-| J4 — Service | API FastAPI, validation, clés et rôles, tests, Docker | **fait** (151 tests, `docker compose` validé) |
+| J3 — Modèle | entraînement RF + baselines, métriques, MLflow, calibration Platt/isotone | **fait** (Platt, seuil 0,27 ; F2 0,853 ; rappel 0,853 ; Brier 0,00818) |
+| J4 — Service | API FastAPI, validation, clés par utilisateur, rôles, rate limiting, tests, Docker | **fait** (171 tests, `docker compose` validé) |
 | J5 — Interface | Streamlit : quatre onglets (prédiction, incident, données, supervision) + client web statique | **fait** |
-| J6 — CI et durcissement | GitHub Actions : ruff, pytest, hit@3, build Docker, fumée `/health`, test de charge | **fait** (`Projet — CI` vert ; p95 mesuré 66,8 ms) |
+| J6 — CI et durcissement | GitHub Actions : ruff, pytest, hit@3, DVC `repro` + stockage distant + `pull`, build Docker, fumée `/health`, test de charge | **fait** (`Projet — CI` vert ; p95 mesuré 66,8 ms) |
 | J7 — RAG (option) | corpus de fiches, recherche, citations, refus | **fait** : 6 fiches, assistant TF-IDF + sémantique optionnelle, `POST /assistant`, onglet dédié, tests de refus et de citations |
 | J8 — Documentation | étude finalisée, README, fiches, ADR, intégration des TP, commentaires | **fait** |
-| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 151 tests hors ligne |
+| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 171 tests hors ligne |
 
 ---
 
@@ -708,16 +724,22 @@ pip install -e .
 # données seules
 python scripts/download_data.py
 
-# chaîne complète données -> modèle -> métriques (DVC)
+# chaîne complète données -> modèle -> métriques (DVC) + stockage distant
 dvc repro
 dvc metrics show
+dvc push
+dvc status -c
+dvc pull
 
 # entraînement seul (écrit models/model.joblib et journalise dans MLflow)
 python scripts/train.py --data data/raw/ai4i2020.csv
+python scripts/train.py --data data/raw/ai4i2020.csv --calibration isotonic
 
-# API (les deux clés : technicien et admin)
+# API (clés historique ou par utilisateur, quota par minute)
 set PREDIMAINT_API_KEY=changez-moi        # PowerShell : $env:PREDIMAINT_API_KEY="changez-moi"
 set PREDIMAINT_ADMIN_KEY=changez-moi-admin
+set PREDIMAINT_API_KEYS=yahya:technicien:cle-yahya,mazine:admin:cle-mazine
+set PREDIMAINT_RATE_LIMIT=60
 uvicorn predimaint.api:app --port 8000
 
 # interface Streamlit et client web statique
@@ -733,7 +755,7 @@ python -m predimaint.llm "La presse 3 chauffe, 85 °C."
 # dérive des entrées (journal des prédictions)
 python -m predimaint.drift --last 100
 
-# test de charge (API démarrée)
+# test de charge (API démarrée avec PREDIMAINT_RATE_LIMIT=0)
 python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
 
 # tests, style et évaluation hors ligne

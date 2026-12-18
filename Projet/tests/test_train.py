@@ -13,7 +13,16 @@ from predimaint.train import compute_metrics, train_model
 
 def test_train_ecrit_un_bundle_complet(model_dir):
     bundle = joblib.load(model_dir / "model.joblib")
-    for cle in ("model", "threshold", "features", "metrics", "importances", "reference"):
+    for cle in (
+        "model",
+        "threshold",
+        "features",
+        "metrics",
+        "importances",
+        "reference",
+        "calibration_method",
+        "calibrator",
+    ):
         assert cle in bundle
     assert 0.05 <= bundle["threshold"] <= 0.95
     assert set(bundle["metrics"]) >= {"f2", "recall", "precision", "pr_auc"}

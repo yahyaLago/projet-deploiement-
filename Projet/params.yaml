@@ -5,3 +5,5 @@ train:
   n_estimators: 300
   test_size: 0.2
   seed: 42
+  # Calibration des probabilites : platt (defaut), isotonic ou none.
+  calibration: platt

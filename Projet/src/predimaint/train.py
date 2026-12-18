@@ -41,6 +41,8 @@ from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_te
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from .calibration import METHODES as CALIBRATION_METHODES
+from .calibration import ajuster_calibrateur, appliquer_calibrateur
 from .config import RACINE, VERSION
 from .data import empreinte_donnees, load_ai4i, make_synthetic, split_xy
 from .features import FEATURES, FEATURES_BRUTES
@@ -120,8 +122,14 @@ def train_model(
     test_size: float = 0.2,
     seed: int = 42,
     log_mlflow: bool = False,
+    calibration: str = "platt",
 ) -> dict[str, Any]:
-    """Entraine le modele et ecrit `model.joblib`. Renvoie le rapport complet."""
+    """Entraine le modele et ecrit `model.joblib`. Renvoie le rapport complet.
+
+    `calibration` vaut `platt` par defaut, `isotonic` ou `none`. Le calibrateur
+    est ajuste sur les probabilites hors pli de l'entrainement ; le seuil est
+    ensuite choisi sur les probabilites calibrees.
+    """
     if df is None:
         raise ValueError("Fournissez un DataFrame (load_ai4i ou make_synthetic).")
 
@@ -167,10 +175,15 @@ def train_model(
         random_state=seed,
         n_jobs=-1,
     )
-    proba_foret_cv = _probabilites_croisees(foret, X_train, y_train)
+    proba_foret_cv_brute = _probabilites_croisees(foret, X_train, y_train)
+    # Calibration apprise uniquement sur les plis d'entrainement (TP : jamais
+    # sur le jeu de test). Le seuil est choisi sur les probabilites calibrees.
+    calibrateur = ajuster_calibrateur(proba_foret_cv_brute, y_train, calibration)
+    proba_foret_cv = appliquer_calibrateur(calibrateur, proba_foret_cv_brute, calibration)
     seuil_foret = best_threshold(y_train, proba_foret_cv)
     foret.fit(X_train, y_train)
-    proba_foret = foret.predict_proba(X_test)[:, 1]
+    proba_foret_brute = foret.predict_proba(X_test)[:, 1]
+    proba_foret = appliquer_calibrateur(calibrateur, proba_foret_brute, calibration)
 
     # --- Evaluation sur le jeu de test isole ------------------------------
     metriques_naif = compute_metrics(y_test, proba_naif, 0.5)
@@ -195,6 +208,8 @@ def train_model(
         "version": VERSION,
         "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "data_sha256": empreinte,
+        "calibration_method": calibration,
+        "calibrator": calibrateur,
         "baselines": {
             "naive": metriques_naif,
             "logistique": metriques_log,
@@ -218,6 +233,7 @@ def train_model(
         "n_features": len(FEATURES),
         "prevalence_train": round(float(y_train.mean()), 4),
         "data_sha256": empreinte,
+        "calibration_method": calibration,
     }
 
     if log_mlflow:
@@ -258,6 +274,7 @@ def _log_mlflow(bundle: dict[str, Any], rapport: dict[str, Any], X_train: Any) -
                 "seuil": bundle["threshold"],
                 "version": VERSION,
                 "data_sha256": bundle.get("data_sha256", "inconnue"),
+                "calibration": bundle.get("calibration_method", "none"),
             }
         )
         mlflow.log_metrics({f"test_{cle}": val for cle, val in bundle["metrics"].items()})
@@ -339,6 +356,12 @@ def _parse_args() -> argparse.Namespace:
         help="ecrit aussi les metriques du test dans ce fichier JSON (suivi DVC)",
     )
     parser.add_argument("--no-mlflow", action="store_true", help="ne pas journaliser dans MLflow")
+    parser.add_argument(
+        "--calibration",
+        choices=CALIBRATION_METHODES,
+        default="platt",
+        help="calibration des probabilites (platt par defaut, isotonic ou none)",
+    )
     return parser.parse_args()
 
 
@@ -346,6 +369,7 @@ def _ecrire_metriques(rapport: dict[str, Any], chemin: Path) -> None:
     """Ecrit un JSON plat lisible par `dvc metrics show` et par la CI."""
     contenu = {
         "threshold": rapport["threshold"],
+        "calibration": rapport.get("calibration_method", "none"),
         **rapport["metrics"],
         "baseline_logistique_recall": rapport["baselines"]["logistique"]["recall"],
         "baseline_logistique_f2": rapport["baselines"]["logistique"]["f2"],
@@ -378,6 +402,7 @@ def main() -> None:
         test_size=args.test_size,
         seed=args.seed,
         log_mlflow=not args.no_mlflow,
+        calibration=args.calibration,
     )
     if args.metrics_out:
         _ecrire_metriques(rapport, args.metrics_out)

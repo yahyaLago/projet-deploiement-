@@ -120,7 +120,12 @@ acquis venant se brancher sur le fil rouge « prédire puis aider à décider »
    `predimaint-predict`, de l'empreinte des données dans le bundle et MLflow,
    du job de publication ghcr sur tag, et mise à jour de la documentation.
 
-Tout a été versionné sur Git (`main`), vérifié par `ruff` et **151 tests pytest
+6. **La clôture de la feuille de route.** Calibration Platt/isotone des
+   probabilités (seuil re-sélectionné après calibration), stockage DVC distant
+   (`dvc push`/`pull`/`status -c`) et rejeu `dvc repro` en CI, clés par
+   utilisateur (`PREDIMAINT_API_KEYS`) et rate limiting (429 + `Retry-After`).
+
+Tout a été versionné sur Git (`main`), vérifié par `ruff` et **171 tests pytest
 hors ligne**, et validé par la CI GitHub Actions.
 
 ---
@@ -135,7 +140,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements-dev.txt
 pip install -e .
-copy .env.example .env      # puis changer les deux clés
+copy .env.example .env      # puis changer les clés (et le quota si besoin)
 ```
 
 `Ollama` est optionnel : s'il tourne en local avec `qwen2.5:1.5b` (rédaction et
@@ -151,6 +156,11 @@ mode 100 % hors ligne : `PREDIMAINT_LLM_ENABLED=0`.
    son empreinte SHA-256. Le fichier est rangé dans `data/raw/` (hors Git).
 2. DVC note dans `dvc.lock` l'empreinte des entrées et des sorties : on sait
    toujours quel CSV et quel code ont produit le modèle.
+3. `dvc push` envoie données et modèle vers le stockage distant `stockage`
+   (dossier local `dvc-storage/` par défaut, ignoré par Git) ; `dvc status -c`
+   vérifie la synchronisation et `dvc pull` restaure les fichiers après
+   suppression. Un vrai stockage S3/SSH se branche par
+   `dvc remote modify --local stockage url ...`.
 
 Sans réseau, un générateur synthétique (`make_synthetic`) permet de faire
 tourner les tests et la CI.
@@ -169,25 +179,32 @@ tourner les tests et la CI.
 4. entraîne une **régression logistique** sur capteurs bruts (baseline) et une
    **forêt aléatoire** (300 arbres, `min_samples_leaf=2`,
    `class_weight="balanced_subsample"`) sur les variables enrichies ;
-5. choisit le seuil de décision par validation croisée 5 plis sur
-   l'entraînement (F2 maximal) → **seuil 0,31** ;
-6. évalue sur le jeu de test isolé ;
-7. écrit `models/model.joblib` avec modèle, seuil, variables, métriques,
+5. calcule les probabilités hors pli par validation croisée 5 plis sur
+   l'entraînement, y ajuste le calibrateur (`platt` par défaut, `isotonic` ou
+   `none` en option) ;
+6. choisit le seuil de décision sur les probabilités **calibrées** de
+   validation croisée (F2 maximal) → **seuil 0,27** ;
+7. évalue sur le jeu de test isolé ;
+8. écrit `models/model.joblib` avec modèle, seuil, variables, métriques,
    importances, moyennes/écarts-types de référence (pour la dérive), version,
-   date et `data_sha256` ;
-8. journalise le tout dans MLflow (`mlflow.db`, `mlruns/`) : paramètres (dont
-   l'empreinte des données), métriques, baselines et modèle sérialisé.
+   date, `data_sha256` et calibrateur (`calibration_method`, `calibrator`) ;
+9. journalise le tout dans MLflow (`mlflow.db`, `mlruns/`) : paramètres (dont
+   l'empreinte des données et la méthode de calibration), métriques, baselines
+   et modèle sérialisé.
 
 Résultat mesuré sur AI4I (8 000 cycles d'entraînement, 2 000 de test) :
 
 | Indicateur | Valeur | Lecture |
 |---|---|---|
 | Rappel | **0,853** | 85 % des pannes réelles sont détectées |
-| F2 | **0,858** | objectif principal, orienté rappel |
-| Précision | 0,879 | peu de fausses alertes |
-| Taux de fausses alertes | 0,41 % | 8 faux positifs sur 2 000 cycles |
-| Brier | 0,0088 | bonne séparation globale, probabilités non calibrées |
-| Gain de F2 vs logistique | +0,359 | l'ingénierie des variables apporte beaucoup |
+| F2 | **0,853** | objectif principal, orienté rappel |
+| Précision | 0,853 | 10 faux positifs sur 2 000 cycles |
+| Taux de fausses alertes | 0,52 % | 1 922 cycles sains |
+| Brier | 0,00818 | probabilités calibrées Platt (0,00881 en brut) |
+| Gain de F2 vs logistique | +0,354 | l'ingénierie des variables apporte beaucoup |
+
+L'isotone descend le Brier à 0,00739 mais fait chuter le rappel à 0,838, sous
+le critère 0,85 : c'est pour cela que Platt est la méthode par défaut.
 
 ### Étape 3 — L'API démarre (même sans modèle ni Ollama)
 
@@ -220,7 +237,7 @@ sequenceDiagram
     A->>A: calcul des variables dérivées
     A->>M: predict_proba
     M-->>A: probabilité de panne
-    A->>A: comparaison au seuil 0,31, niveau d'alerte,<br/>mode probable (règles physiques), facteurs contributifs
+    A->>A: calibration Platt, comparaison au seuil 0,27, niveau d'alerte,<br/>mode probable (règles physiques), facteurs contributifs
     A->>J: ajoute le relevé et le résultat (sans clé ni donnée personnelle)
     A-->>C: score, décision, alerte, mode, facteurs
     C-->>T: affiche le résultat et pré-remplit l'assistant
@@ -230,8 +247,12 @@ Points importants :
 
 - **Validation** : un champ manquant, un champ inconnu ou une valeur hors
   bornes (température < 250 K, vitesse > 10 000 tr/min…) → **422**.
-- **Clé absente ou fausse** → **401** ; clé technicien valide → autorisé.
-- **Décision** : `prediction = 1` si la probabilité dépasse 0,31. Le niveau
+- **Clé absente ou fausse** → **401** ; clé valide (technicien ou admin) →
+  autorisé. Chaque clé identifie un utilisateur et son rôle
+  (`PREDIMAINT_API_KEYS`), et dispose de son propre quota : au-delà de
+  `PREDIMAINT_RATE_LIMIT` requêtes par minute (60 par défaut), l'API répond
+  **429** avec `Retry-After` sans pénaliser les autres utilisateurs.
+- **Décision** : `prediction = 1` si la probabilité calibrée dépasse 0,27. Le niveau
   d'alerte vaut `low` sous la moitié du seuil, `medium` ensuite, `high` au-delà.
 - **Mode probable** (`likely_mode`) : ce n'est pas le modèle qui le donne, mais
   des règles physiques (usure ≥ 200 min → TWF ; écart thermique faible et
@@ -247,7 +268,8 @@ Points importants :
 Le technicien demande par exemple : « Que faire en cas de surchauffe ? » ou
 « Combien coûte un roulement 6205 ? ».
 
-1. **Authentification** : la clé donne le rôle (`technicien` ou `admin`).
+1. **Authentification** : la clé donne l'utilisateur et son rôle (`technicien`
+   ou `admin`), puis le limiteur vérifie le quota de cet utilisateur (429 au-delà).
 2. **Recherche** :
    - en **TF-IDF** (toujours disponible, hors ligne) : découpage des fiches en
      passages, score lexical, filtrage sur le mode de panne détecté dans la
@@ -360,9 +382,9 @@ fort depuis ce matin. »
 | **Ollama — qwen2.5:1.5b** | Rédaction sourcée des réponses et extraction d'incident en JSON | `rag.py`, `llm.py` |
 | **Markdown + HTML commenté** | Six fiches de maintenance, dont `tarifs-pieces.md` réservée admin | `docs/fiches/` |
 | **MLflow** | Traçabilité des runs : paramètres, métriques, baselines, modèle, `data_sha256` | `train.py`, `mlflow.db` (hors Git) |
-| **DVC** | Pipeline reproductible `download` → `train`, `dvc.lock`, `params.yaml` | `dvc.yaml`, `dvc.lock` |
+| **DVC** | Pipeline reproductible `download` → `train`, `dvc.lock`, `params.yaml`, stockage distant `stockage` (`push`/`pull`) | `dvc.yaml`, `dvc.lock`, `.dvc/config` |
 | **Docker + Compose** | Deux images reproductibles et un déploiement en deux services | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
-| **pytest** | 151 tests hors ligne (réseau, Ollama et CSV réels remplacés par des doubles) | `tests/` |
+| **pytest** | 171 tests hors ligne (réseau, Ollama et CSV réels remplacés par des doubles) | `tests/` |
 | **ruff** | Style et qualité (E, F, I, B, UP) | `pyproject.toml`, CI |
 | **Git / GitHub / Actions** | Versionnement, CI, artefacts Docker, publication ghcr sur tag | `.github/workflows/projet-ci.yml` |
 | **setuptools (`pyproject.toml`)** | Paquet installable, extras `ui`/`dev`, commande `predimaint-predict` | `pyproject.toml` |
@@ -387,7 +409,8 @@ fort depuis ce matin. »
    30 relevés, il vérifie que les températures et couples reçus restent proches
    de ceux de l'entraînement.
 5. **Le soir — Un développeur modifie le code.** Il pousse sur `main` ; la CI
-   rejoue ruff, les 151 tests, le wheel, le hit@3, construit l'image et lance
+   rejoue ruff, les 171 tests, le wheel, le hit@3, le pipeline DVC (`repro`,
+   contrôle des métriques, `push`/`pull` distants), construit l'image et lance
    le test de charge. S'il pose un tag `v*`, les images partent vers ghcr.io.
 
 ---
@@ -397,11 +420,16 @@ fort depuis ce matin. »
 ```bash
 cd Projet
 ruff check src ui tests scripts
-pytest -q                       # 151 tests, hors ligne, ~40 s
+pytest -q                       # 171 tests, hors ligne, ~40 s
 
 # rejouer la chaîne données -> modèle (nécessite réseau la 1re fois)
 dvc repro
 dvc metrics show
+
+# stockage distant : pousser, vérifier, restaurer
+dvc push
+dvc status -c
+dvc pull
 
 # sans API : prédiction locale
 predimaint-predict M 298.1 308.6 1551 42.8 0
@@ -423,12 +451,19 @@ extraction d'incident ~8,7 s ; test de charge p95 **66,8 ms** pour 100 requêtes
 
 ## 9. Ce qui est assumé comme limite
 
-- **Probabilités non calibrées** : le seuil 0,31 est un point de fonctionnement
-  orienté rappel ; une calibration Platt/isotone est la prochaine étape pour
-  afficher un vrai pourcentage de risque.
-- **Sécurité par rôles, pas authentification complète** : deux clés
-  d'environnement, pas de TLS, pas de comptes individuels, pas de rate limiting.
-- **Pas de stockage DVC distant** ni de rejeu DVC en CI : le cache reste local.
+- **Calibration Platt par défaut, perfectible** : le seuil 0,27 et le score
+  Brier 0,00818 améliorent le brut (0,00881) tout en gardant le rappel à
+  0,853 ; les bacs intermédiaires restent approximatifs avec 3,4 % de pannes.
+  Isotone (Brier 0,00739) est disponible mais fait tomber le rappel à 0,838.
+- **Sécurité par clés et quota, pas authentification complète** : clés par
+  utilisateur (`PREDIMAINT_API_KEYS`), rôles et rate limiting en mémoire
+  (60 req/min par défaut, 429 + `Retry-After`), mais pas de TLS ni d'annuaire
+  de comptes ; le limiteur est remis à zéro au redémarrage et propre à chaque
+  worker (Redis ou reverse proxy pour un déploiement multi-workers).
+- **Stockage DVC distant local par défaut** : `.dvc/config` pointe vers
+  `dvc-storage/` (ignoré par Git), et la CI rejoue `dvc repro`, `push`,
+  `status -c` et `pull`. Pour un vrai stockage externe (S3, SSH), surcharger
+  l'URL par `dvc remote modify --local stockage url ...`.
 - **Publication ghcr** : le job existe pour les tags `v*`, mais le push réel
   dépend des droits du compte sur le package.
 - **TP8 « deux PC »** : non réalisé (un seul poste disponible) ; l'API accepte

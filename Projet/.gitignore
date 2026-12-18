@@ -27,6 +27,9 @@ index/
 # Journaux de predictions (matiere de la detection de derive)
 logs/
 
+# Stockage DVC distant par defaut (dossier local, voir .dvc/config)
+dvc-storage/
+
 # Suivi MLflow local
 mlruns/
 mlflow.db

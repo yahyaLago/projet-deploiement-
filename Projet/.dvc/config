@@ -1,0 +1,9 @@
+[core]
+    remote = stockage
+['remote "stockage"']
+    # Stockage distant par defaut : dossier local ignore par Git (simule un
+    # partage reseau). Pour un vrai stockage distant (S3, SSH, partage
+    # d'equipe), surcharger localement sans modifier ce fichier :
+    #   dvc remote modify --local stockage url s3://mon-bucket/predimaint
+    # puis `dvc push` / `dvc pull`.
+    url = ../dvc-storage

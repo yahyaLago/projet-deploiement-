@@ -34,6 +34,8 @@ dvc repro          # rejoue seulement ce qui a changé
 dvc metrics show   # seuil, F2, rappel, Brier, ...
 ```
 
-`dvc.lock` fige les empreintes des données et du modèle ; le cache DVC reste
-local (aucun stockage distant configuré). `dvc repro` sait tout reconstruire
-depuis l'URL UCI vérifiée par SHA-256.
+`dvc.lock` fige les empreintes des données et du modèle. Un stockage distant
+`stockage` est configuré dans `.dvc/config` (dossier local `dvc-storage/`
+ignoré par Git, surchargeable par `dvc remote modify --local stockage url ...`) :
+`dvc push`, `dvc status -c` et `dvc pull` synchronisent données et modèle.
+`dvc repro` sait aussi tout reconstruire depuis l'URL UCI vérifiée par SHA-256.

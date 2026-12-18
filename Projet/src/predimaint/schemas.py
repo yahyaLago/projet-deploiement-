@@ -98,6 +98,7 @@ class ModelInfoResponse(BaseModel):
     metrics: dict[str, float]
     trained_at: str
     features: list[str]
+    calibration: str = "none"
 
 
 class AssistantQuery(BaseModel):

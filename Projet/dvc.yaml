@@ -29,6 +29,7 @@ stages:
       --n-estimators ${train.n_estimators}
       --test-size ${train.test_size}
       --seed ${train.seed}
+      --calibration ${train.calibration}
       --metrics-out reports/metrics.json
     deps:
       - src/predimaint
@@ -37,6 +38,7 @@ stages:
       - train.n_estimators
       - train.test_size
       - train.seed
+      - train.calibration
     outs:
       - models/model.joblib
     metrics:

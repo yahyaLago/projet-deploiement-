@@ -259,6 +259,7 @@ with onglet_supervision:
     else:
         st.write(
             f"Seuil {infos['threshold']:.2f} · entraine le {infos['trained_at']} · "
+            f"calibration {infos.get('calibration', 'none')} · "
             f"F2 {infos['metrics'].get('f2', 0):.3f} · "
             f"rappel {infos['metrics'].get('recall', 0):.3f}"
         )

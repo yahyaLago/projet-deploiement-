@@ -106,6 +106,80 @@ def test_cors_refuse_une_origine_inconnue(client):
     assert reponse.headers.get("access-control-allow-origin") != "http://site-inconnu.example"
 
 
+def test_rate_limit_par_utilisateur_renvoie_429(client, monkeypatch):
+    monkeypatch.setenv("PREDIMAINT_RATE_LIMIT", "2")
+    for _ in range(2):
+        assert client.post("/predict", json=RELEVE, headers=_entetes()).status_code == 200
+
+    refus = client.post("/predict", json=RELEVE, headers=_entetes())
+    assert refus.status_code == 429
+    assert int(refus.headers["Retry-After"]) >= 1
+    assert "technicien" in refus.json()["detail"]
+    # Le quota est par utilisateur : la cle admin garde son propre compteur.
+    assert (
+        client.post("/predict", json=RELEVE, headers=_entetes(CLE_ADMIN)).status_code == 200
+    )
+    assert client.get("/stats").json()["by_status"]["429"] == 1
+
+
+def test_cles_par_utilisateur_roles_et_quotas(client, monkeypatch):
+    monkeypatch.setenv("PREDIMAINT_RATE_LIMIT", "2")
+    monkeypatch.setenv(
+        "PREDIMAINT_API_KEYS", "alice:technicien:cle-alice,bob:admin:cle-bob"
+    )
+    # Alice (technicien) : prediction + assistant, puis quota epuise.
+    assert (
+        client.post("/predict", json=RELEVE, headers=_entetes("cle-alice")).status_code
+        == 200
+    )
+    reponse = client.post(
+        "/assistant",
+        json={"question": "combien coute un roulement 6205 ?", "use_llm": False},
+        headers=_entetes("cle-alice"),
+    )
+    assert reponse.status_code == 200
+    assert reponse.json()["role"] == "technicien"
+    assert all(s["document"] != "tarifs-pieces.md" for s in reponse.json()["sources"])
+    assert (
+        client.post("/predict", json=RELEVE, headers=_entetes("cle-alice")).status_code
+        == 429
+    )
+
+    # Bob (admin) n'est pas impacte par le quota d'Alice et voit les tarifs.
+    reponse = client.post(
+        "/assistant",
+        json={"question": "combien coute un roulement 6205 ?", "use_llm": False},
+        headers=_entetes("cle-bob"),
+    )
+    assert reponse.status_code == 200
+    assert reponse.json()["role"] == "admin"
+    assert "tarifs-pieces.md" in {s["document"] for s in reponse.json()["sources"]}
+    assert (
+        client.post("/predict", json=RELEVE, headers=_entetes("inconnue")).status_code
+        == 401
+    )
+
+
+def test_cle_utilisateur_admin_seule_peut_reindexer(client, override, monkeypatch):
+    monkeypatch.setenv("PREDIMAINT_RATE_LIMIT", "0")
+    monkeypatch.setenv(
+        "PREDIMAINT_API_KEYS", "alice:technicien:cle-alice,bob:admin:cle-bob"
+    )
+
+    def faux_embedder(textes: list[str]) -> np.ndarray:
+        return np.ones((len(textes), 4), dtype=np.float32)
+
+    override(get_embedder, faux_embedder)
+    assert (
+        client.post("/assistant/reindex", headers=_entetes("cle-alice")).status_code
+        == 403
+    )
+    assert (
+        client.post("/assistant/reindex", headers=_entetes("cle-bob")).status_code
+        == 200
+    )
+
+
 def test_stats_compte_les_requetes_et_les_codes(client):
     assert client.get("/health").status_code == 200
     assert client.get("/health").status_code == 200

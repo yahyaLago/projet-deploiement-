@@ -15,7 +15,9 @@ score, les briques vues pendant les TP :
   optionnelle dont les citations sont vérifiées avant d'être renvoyées ;
 - deux **rôles** : clé technicien (`X-API-Key`) et clé administrateur, qui seule
   voit la fiche tarifaire et peut reconstruire l'index (`/assistant/reindex`,
-  403 pour un technicien) ;
+  403 pour un technicien) ; des **clés par utilisateur** (`PREDIMAINT_API_KEYS`)
+  identifient chaque personne au-delà du rôle, avec un **rate limiting** par
+  utilisateur (`PREDIMAINT_RATE_LIMIT`, 60 req/min par défaut, 429 au-delà) ;
 - un **formulaire d'incident** (`POST /incident`) : message libre d'un technicien
   transformé par le LLM local en incident structuré et validé par Pydantic ;
 - la **supervision** (`/stats`, journal `logs/predictions.jsonl`) et la
@@ -42,11 +44,13 @@ Liens utiles :
 | Étude de conception (sections 0 à 11) | faite |
 | Chargement des données + générateur synthétique | fait |
 | Pipeline DVC `download` → `train` (`dvc repro`, `dvc.lock`, `params.yaml`) | fait |
-| Entraînement Random Forest, baselines, seuil par validation croisée | fait |
+| Stockage DVC distant (`dvc push`/`pull`, CI `pipeline-dvc`) | fait |
+| Entraînement Random Forest, baselines, seuil par validation croisée, calibration Platt/isotone | fait |
 | Métriques (F2, rappel, précision, PR-AUC, Brier, fausses alertes) et MLflow | fait |
 | API FastAPI `/predict`, `/health`, `/model`, `/assistant`, `/assistant/reindex`, `/incident`, `/stats`, `/drift`, `/dataset/summary` | faite |
 | Validation Pydantic des plages physiques et du formulaire `Incident` | faite |
-| Rôles technicien / admin (`PREDIMAINT_API_KEY`, `PREDIMAINT_ADMIN_KEY`), 401 / 403 | faits |
+| Rôles technicien / admin (`PREDIMAINT_API_KEY`, `PREDIMAINT_ADMIN_KEY`), clés par utilisateur (`PREDIMAINT_API_KEYS`), 401 / 403 | faits |
+| Rate limiting par utilisateur (429 + `Retry-After`, `PREDIMAINT_RATE_LIMIT`) | fait |
 | Assistant sourcé : TF-IDF extractif + index sémantique Ollama + LLM local optionnel | fait |
 | Filtre d'injection à l'indexation, fiche `tarifs-pieces.md` réservée admin, refus sous seuil | faits |
 | Extraction d'incident par LLM local (`POST /incident`, `python -m predimaint.llm`) | faite |
@@ -57,19 +61,22 @@ Liens utiles :
 | Paquet installable (`pyproject.toml`, extras `ui`/`dev`, wheel construit en CI) | fait |
 | Empreinte SHA-256 des données dans le bundle et dans MLflow (TP5) | faite |
 | Client web statique `web/index.html` (CORS) | fait |
-| Tests pytest (151 tests, hors ligne) | faits |
+| Tests pytest (171 tests, hors ligne) | faits |
 | Test de charge (`scripts/load_test.py`, p95 < 150 ms) | fait et vert |
 | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI) | faits |
-| CI GitHub Actions (ruff + pytest + wheel + hit@3 + build Docker + test de charge) | faite |
+| CI GitHub Actions (ruff + pytest + wheel + hit@3 + DVC repro/distante + build Docker + test de charge) | faite |
 | Publication des images sur ghcr.io sur tag `v*` (TP7) | job prêt dans la CI |
 
 **Résultat mesuré** (AI4I, 8 000 cycles d'entraînement / 2 000 de test,
-seuil 0,31) : rappel **0,853**, F2 **0,858**, précision **0,879**, fausses
-alertes **0,41 %**, gain de F2 sur la baseline logistique **+0,359**. Les trois
-critères qualité du cahier des charges sont atteints. Le test de charge sur
-l'API locale donne **100 % de HTTP 200** et un **p95 de 66,8 ms** pour 100
-requêtes séquentielles (critère : 150 ms). Le détail, la raison pour laquelle
-le rappel plafonne vers 0,85 et le diagnostic de calibration sont dans
+calibration Platt, seuil 0,27) : rappel **0,853**, F2 **0,853**, précision
+**0,853**, fausses alertes **0,52 %**, gain de F2 sur la baseline logistique
+**+0,354**. Les trois critères qualité du cahier des charges sont atteints ;
+le score de Brier passe de 0,0088 (brut) à **0,0082** grâce à Platt (isotone
+descend à 0,0074 mais fait passer le rappel à 0,838, sous le critère 0,85, et
+est donc écartée par défaut). Le test de charge sur l'API locale donne
+**100 % de HTTP 200** et un **p95 de 66,8 ms** pour 100 requêtes séquentielles
+(critère : 150 ms). Le détail, la raison pour laquelle le rappel plafonne vers
+0,85 et le diagnostic de calibration sont dans
 l'[étude de conception](docs/etude-de-conception.md) (section 5.4).
 
 **Assistant mesuré le 17/12/2026** sur 17 questions de référence
@@ -104,10 +111,12 @@ Projet/
 │   ├── schemas.py                # contrat Pydantic (entrée/sortie, Incident, Drift…)
 │   ├── features.py               # variables dérivées, ordre figé
 │   ├── data.py                   # AI4I + générateur synthétique
-│   ├── train.py                  # entraînement, baselines, MLflow
+│   ├── train.py                  # entraînement, baselines, seuil, MLflow
+│   ├── calibration.py            # calibration Platt / isotone des probabilités
 │   ├── explain.py                # facteurs contributifs (heuristique)
 │   ├── predict.py                # chargement du bundle, prédiction, mode probable
-│   ├── security.py               # clés API, rôles technicien / admin (401, 403)
+│   ├── security.py               # clés par utilisateur, rôles (401, 403, 429)
+│   ├── ratelimit.py              # quota de requêtes par utilisateur (fenêtre 60 s)
 │   ├── corpus.py                 # lecture des fiches, accès admin, filtre injection, découpage
 │   ├── rag.py                    # assistant : TF-IDF, sémantique, LLM, refus, citations
 │   ├── rag_index.py              # index d'embeddings Ollama (150/30) + recherche cosinus
@@ -129,8 +138,9 @@ Projet/
 ├── reports/metrics.json          # métriques du dernier entraînement (suivi DVC)
 ├── reports/rag_metrics_*.json    # métriques hit@3 mesurées (TF-IDF, sémantique)
 ├── dvc.yaml, dvc.lock            # pipeline DVC
-├── params.yaml                   # paramètres d'entraînement (DVC)
-├── tests/                        # pytest (151 tests, hors ligne)
+├── .dvc/config                   # stockage distant DVC (dossier local par défaut)
+├── params.yaml                   # paramètres d'entraînement (DVC, calibration)
+├── tests/                        # pytest (171 tests, hors ligne)
 ├── Dockerfile                    # image de l'API (fiches incluses, paquet installé)
 ├── Dockerfile.ui                 # image de l'interface (Streamlit + client, sans scikit-learn)
 ├── docker-compose.yml
@@ -198,13 +208,13 @@ curl -X POST http://localhost:8000/predict ^
   -d "{\"product_type\":\"M\",\"air_temperature_k\":298.1,\"process_temperature_k\":308.6,\"rotational_speed_rpm\":1551,\"torque_nm\":42.8,\"tool_wear_min\":0}"
 ```
 
-Réponse (modèle réel, seuil 0,31) :
+Réponse (modèle réel calibré Platt, seuil 0,27) :
 
 ```json
 {
   "prediction": 0,
   "failure_probability": 0.0,
-  "threshold": 0.31,
+  "threshold": 0.27,
   "alert_level": "low",
   "likely_mode": null,
   "top_factors": [
@@ -241,6 +251,13 @@ force l'extrait sans appeler Ollama.
 - **Rôle admin** (clé `PREDIMAINT_ADMIN_KEY`) : voit aussi
   `docs/fiches/tarifs-pieces.md` (`<!-- acces: admin -->`) et peut appeler
   `POST /assistant/reindex`.
+- **Clés par utilisateur** : `PREDIMAINT_API_KEYS=nom:role:cle,...` (`role` =
+  `technicien` ou `admin`) ajoute des clés individuelles en plus des deux clés
+  historiques. Chaque clé a son propre quota (`PREDIMAINT_RATE_LIMIT`, 60
+  requêtes/min par défaut, `0` pour désactiver) : au-delà, l'API répond **429**
+  avec l'en-tête `Retry-After`, sans bloquer les autres utilisateurs. Le nom de
+  l'utilisateur est ajouté au journal des requêtes (jamais la clé). Le compteur
+  vit en mémoire, par processus, et repart à zéro au redémarrage.
 - **Refus** : sans passage suffisant (sous `SCORE_MIN = 0,35` en sémantique,
   aucun mot connu en TF-IDF), ou si le LLM cite un document absent des
   passages fournis, la réponse est `PAS_TROUVE` avec `refused: true` et
@@ -285,7 +302,8 @@ clé : 401. Si `PREDIMAINT_LLM_ENABLED=0` : 503.
 - `GET /health` : état + `model_loaded` (public).
 - `GET /stats` : nombre de requêtes, erreurs 5xx, latence moyenne et max,
   répartition par code HTTP depuis le démarrage.
-- `GET /model` : seuil, métriques, date d'entraînement, variables.
+- `GET /model` : seuil, métriques, date d'entraînement, variables, méthode de
+  calibration (`platt`, `isotonic` ou `none`).
 - `GET /drift` : dérive des entrées reçues par rapport aux moyennes et
   écarts-types d'entraînement (bundle) ; il faut au moins 30 relevés
   (`suffisant: false` avant). Utilisable aussi en CLI :
@@ -305,8 +323,9 @@ python -m predimaint.drift --last 100 --limit 0.5
   (`PREDIMAINT_CORS_ORIGINS` pour changer).
 
 Codes d'erreur : **401** clé absente ou fausse, **403** clé valide mais rôle
-insuffisant, **422** valeur manquante ou hors bornes, **502** LLM local en
-échec ou réponse non conforme, **503** modèle, fiches ou LLM indisponible.
+insuffisant, **422** valeur manquante ou hors bornes, **429** quota de
+requêtes par minute dépassé (`Retry-After`), **502** LLM local en échec ou
+réponse non conforme, **503** modèle, fiches ou LLM indisponible.
 
 ## Tests, qualité et charge
 
@@ -324,20 +343,23 @@ python -m predimaint.rag_eval --semantique -k 3 --out reports/rag_metrics_semant
 python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
 ```
 
-Les 151 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
+Les 171 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
 ils entraînent une petite forêt sur le jeu synthétique (fixture de session) et
 remplacent le LLM, les embeddings et le client HTTP par des doubles hors ligne.
-Ils couvrent l'entraînement, les schémas, l'API (401/403/422/503/502), le CORS, les
-rôles, la fiche admin, le filtre d'injection, le refus sous seuil, les citations
-inventées, l'index sémantique (150/30, préfixe, rôle), l'extraction d'incident,
-les compteurs, la dérive, le client Python (en-têtes, erreurs, transport
-simulé), la commande `predimaint-predict`, la déclaration du paquet et
-l'empreinte SHA-256 des données. La CI
+Ils couvrent l'entraînement, les schémas, l'API (401/403/422/429/503/502), le
+CORS, les rôles et clés par utilisateur, le rate limiting, la calibration
+(Platt/isotone, bundles anciens), la fiche admin, le filtre d'injection, le
+refus sous seuil, les citations inventées, l'index sémantique (150/30,
+préfixe, rôle), l'extraction d'incident, les compteurs, la dérive, le client
+Python (en-têtes, erreurs, transport simulé), la commande `predimaint-predict`,
+la déclaration du paquet et l'empreinte SHA-256 des données. La CI
 (`.github/workflows/projet-ci.yml`) enchaîne ruff, pytest, `predimaint-predict
 --version`, la construction du wheel, l'évaluation hit@3 (hors ligne, seuil
-0,9), la construction de l'image Docker avec un contrôle `/health`, puis le
-test de charge sur un petit modèle synthétique. Un tag `v*` déclenche en plus
-la publication des images API et UI sur `ghcr.io`.
+0,9), le job `pipeline-dvc` (`dvc repro`, vérification des métriques,
+`dvc push`/`dvc status -c`/`dvc pull` sur un stockage distant local au runner),
+la construction de l'image Docker avec un contrôle `/health`, puis le test de
+charge sur un petit modèle synthétique (`PREDIMAINT_RATE_LIMIT=0`). Un tag `v*`
+déclenche en plus la publication des images API et UI sur `ghcr.io`.
 
 ### Suivi MLflow (TP5)
 
@@ -359,9 +381,25 @@ dvc dag            # graphe download -> train
 ```
 
 `dvc.lock` et `reports/metrics.json` sont suivis dans Git ; `data/raw/` et
-`models/` restent hors Git. Aucun stockage distant n'est configuré : le cache
-DVC est local, et `dvc repro` reconstruit tout depuis l'URL UCI vérifiée par
-SHA-256.
+`models/` restent hors Git. Un **stockage distant DVC** est configuré dans
+`.dvc/config` (`stockage`, dossier local `dvc-storage/` ignoré par Git, qui
+simule un partage réseau) :
+
+```bash
+dvc push           # envoie données et modèle vers le stockage distant
+dvc status -c      # vérifie que le cache et le stockage distant sont synchronisés
+dvc pull           # restaure données et modèle depuis le stockage distant
+```
+
+Pour un vrai stockage distant (S3, SSH, partage d'équipe), surcharger
+localement sans modifier `.dvc/config` :
+`dvc remote modify --local stockage url s3://mon-bucket/predimaint` (ou
+`ssh://user@hote/chemin`). En CI, le job `pipeline-dvc` configure un stockage
+local au runner, rejoue `dvc repro` (téléchargement UCI vérifié par SHA-256
+puis entraînement), contrôle les métriques (`calibration == platt`,
+`rappel >= 0,85`, `F2 >= 0,80`), pousse vers ce stockage, vérifie
+`dvc status -c`, puis supprime données/modèle/cache et restaure le tout par
+`dvc pull`.
 
 ## Docker
 
@@ -386,11 +424,13 @@ l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
 
 - **Seuil appris par validation croisée**, jamais sur le jeu de test : un seuil
   choisi sur le test serait une fuite déguisée.
-- **Probabilités non calibrées, et c'est dit** : diagnostic mesuré à chaque
-  entraînement (score de Brier 0,0088 ; la zone 0,05–0,31 surestime le risque).
-  Le seuil 0,31 est un point de fonctionnement orienté rappel ; une
-  calibration Platt/isotone est la prochaine étape si l'on veut afficher un
-  vrai pourcentage de risque.
+- **Probabilités calibrées (Platt par défaut)** : le calibrateur est appris
+  sur les probabilités hors pli du jeu d'entraînement, jamais sur le test ;
+  le seuil (0,27) est ensuite choisi sur les probabilités calibrées. Score de
+  Brier 0,0082 contre 0,0088 brut ; l'isotone (Brier 0,0074) est disponible
+  avec `--calibration isotonic` mais fait tomber le rappel à 0,838 sous le
+  critère 0,85. Les anciens bundles sans calibrateur restent lisibles
+  (`calibration = none`).
 - **Un seul artefact** `models/model.joblib` : modèle, seuil, variables,
   métriques et statistiques de référence (moyenne/écart-type pour la dérive)
   dans le même fichier.
@@ -404,10 +444,14 @@ l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
   automatique sur l'extrait si Ollama manque ou échoue. Le LLM ne répond qu'à
   partir des passages fournis et ses citations sont vérifiées ; aucune donnée
   ne sort du poste.
-- **Sécurité par rôles, sans être une authentification complète** : deux clés
-  d'environnement comparées en temps constant, fiche tarifaire réservée admin,
-  filtre d'injection. Pas de TLS, pas de comptes individuels, pas de rate
-  limiting (voir limites de l'étude de conception).
+- **Clés par utilisateur, rôles et quota** : en plus des deux clés
+  historiques, `PREDIMAINT_API_KEYS` (`nom:role:cle,...`) identifie chaque
+  personne ; les clés sont comparées en temps constant avec
+  `secrets.compare_digest`. Chaque utilisateur a son propre quota en mémoire
+  (`PREDIMAINT_RATE_LIMIT`, 60 req/min par défaut, 0 pour désactiver) -> 429
+  avec `Retry-After`. Fiche tarifaire réservée admin, filtre d'injection. Pas
+  de TLS ni d'annuaire de comptes : pour plusieurs workers, il faudrait un
+  limiteur partagé (Redis / reverse proxy).
 - **L'API démarre sans modèle ni Ollama** : `/health` reste observable,
   `/predict` répond 503 avec la commande à lancer, l'assistant retombe en
   TF-IDF.
@@ -424,6 +468,6 @@ l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
 - [x] Intégrer les acquis TP1–TP9 : rôles, CORS + client web, index sémantique,
       LLM local validé, extraction d'incident, refus sourcé, monitoring, dérive,
       évaluation hit@3, filtre d'injection, ADR
-- [ ] Calibrer les probabilités (Platt / isotone) pour afficher un vrai risque
-- [ ] Configurer un stockage DVC distant et rejouer `dvc repro` en CI
-- [ ] Ajouter un rate limiting et des clés par utilisateur (au-delà du rôle)
+- [x] Calibrer les probabilités (Platt / isotone) pour afficher un vrai risque
+- [x] Configurer un stockage DVC distant et rejouer `dvc repro` en CI
+- [x] Ajouter un rate limiting et des clés par utilisateur (au-delà du rôle)

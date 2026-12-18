@@ -17,11 +17,24 @@ import os
 os.environ["PREDIMAINT_API_KEY"] = "cle-de-test"
 os.environ["PREDIMAINT_ADMIN_KEY"] = "cle-admin-test"
 os.environ["PREDIMAINT_LLM_ENABLED"] = "0"
+os.environ["PREDIMAINT_RATE_LIMIT"] = "60"
+# Les tests de cles par utilisateur posent leur propre valeur ; on repart
+# d'une base propre meme si le poste en exporte une.
+os.environ.pop("PREDIMAINT_API_KEYS", None)
 
 import pytest  # noqa: E402
 
 from predimaint.data import make_synthetic  # noqa: E402
+from predimaint.ratelimit import limiteur  # noqa: E402
 from predimaint.train import train_model  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def compteurs_de_debit_remis_a_zero():
+    """Chaque test demarre avec un quota vierge (limiteur en memoire partage)."""
+    limiteur.reset()
+    yield
+    limiteur.reset()
 
 
 @pytest.fixture(scope="session")

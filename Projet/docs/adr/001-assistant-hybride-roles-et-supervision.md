@@ -27,11 +27,17 @@ tarifaire au rôle technicien.
    - Génération locale (`qwen2.5:1.5b`) : uniquement à partir des passages
      fournis entre balises `<document>`, formulaire `GeneratedAnswer` imposé
      par schéma JSON ; toute citation hors passages fait refuser la réponse.
-2. **Deux rôles par clés d'environnement.** `PREDIMAINT_API_KEY` (technicien)
-   et `PREDIMAINT_ADMIN_KEY` (admin), comparées avec `secrets.compare_digest`.
-   Le rôle est appliqué **avant** le classement des passages : un technicien ne
-   peut pas voir `tarifs-pieces.md`, même indirectement via un score. La
-   reindexation est réservée admin (403 sinon).
+2. **Clés d'environnement par utilisateur et rôles.** `PREDIMAINT_API_KEY`
+   (technicien) et `PREDIMAINT_ADMIN_KEY` (admin) restent acceptées ;
+   `PREDIMAINT_API_KEYS` (`nom:role:cle,...`) ajoute des clés individuelles
+   avec leur rôle (`technicien` ou `admin`). Les clés sont comparées avec
+   `secrets.compare_digest` (temps constant, sans sortie anticipée). Chaque
+   utilisateur a son propre quota (`PREDIMAINT_RATE_LIMIT`, 60 req/min par
+   défaut, 0 = illimité) : au-delà, 429 avec `Retry-After` ; le limiteur est
+   une fenêtre fixe de 60 s en mémoire, par processus. Le rôle est appliqué
+   **avant** le classement des passages : un technicien ne peut pas voir
+   `tarifs-pieces.md`, même indirectement via un score. La reindexation est
+   réservée admin (403 sinon).
 3. **Sécurité du corpus à l'indexation.** `corpus.py` est partagé par TF-IDF
    et par l'index sémantique : même lecture de `<!-- acces: admin -->`, même
    retrait des phrases d'injection (« ignore toutes les consignes… »), même
@@ -57,9 +63,12 @@ tarifaire au rôle technicien.
   secondes. Le seuil 0,35 et la taille 150/30 sont des réglages mesurés sur un
   corpus pédagogique de six fiches, à revoir si le corpus grandit. `index/` et
   `logs/` ne sont pas versionnés.
-- **Hors périmètre.** Pas de TLS, pas de comptes individuels, pas de rate
-  limiting, pas de stockage DVC distant. Les clés restent des secrets
-  d'environnement.
+- **Hors périmètre.** Pas de TLS ni d'annuaire de comptes : les clés restent
+  des secrets d'environnement. Le rate limiting est en mémoire (remis à zéro
+  au redémarrage, non partagé entre workers ; Redis ou reverse proxy pour
+  passer à l'échelle). Le stockage DVC distant configuré par défaut est un
+  dossier local (`dvc-storage/`, ignoré par Git) ; un vrai S3/SSH se branche
+  par `dvc remote modify --local stockage url ...`.
 
 ## Alternatives écartées
 
@@ -72,3 +81,9 @@ tarifaire au rôle technicien.
   existence ; le masque est donc appliqué avant le tri.
 - **Statistiques de dérive dans un fichier à part** : risque d'oubli de
   synchronisation avec le modèle ; elles sont embarquées dans `model.joblib`.
+- **Rate limiting par adresse IP ou par clé partagée** : derrière un proxy,
+  tous les utilisateurs auraient la même IP ; des clés individuelles donnent un
+  quota et une traçabilité par personne sans base de comptes.
+- **Calibration isotone par défaut** : Brier légèrement meilleur (0,00739)
+  mais rappel 0,838 sous le critère 0,85 ; Platt garde 0,853 avec un Brier
+  amélioré (0,00818), d'où son choix par défaut.

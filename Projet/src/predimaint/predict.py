@@ -14,6 +14,7 @@ from typing import Any
 
 import joblib
 
+from .calibration import appliquer_calibrateur
 from .explain import top_factors
 from .features import reading_to_frame
 from .schemas import SensorReading
@@ -51,6 +52,9 @@ class Predictor:
         self.bundle = bundle
         self.model = bundle["model"]
         self.threshold = float(bundle["threshold"])
+        # Anciens bundles sans calibrateur : "none" laisse les probabilites brutes.
+        self.calibration_method = bundle.get("calibration_method", "none")
+        self.calibrator = bundle.get("calibrator")
         # En service on score une ligne a la fois : le pool de threads de
         # n_jobs=-1 coute plus cher que le calcul lui-meme (~88 ms contre
         # ~46 ms par requete sur le poste de mesure). On force le sequentiel
@@ -74,12 +78,18 @@ class Predictor:
             "metrics": self.bundle.get("metrics", {}),
             "trained_at": self.bundle.get("trained_at", "inconnue"),
             "features": self.bundle.get("features", []),
+            "calibration": self.calibration_method,
         }
 
     def predict(self, reading: SensorReading) -> dict[str, Any]:
         """Renvoie la probabilite, la decision, le niveau d'alerte et les facteurs."""
         ligne = reading_to_frame(reading)
-        probabilite = float(self.model.predict_proba(ligne)[0, 1])
+        probabilite_brute = self.model.predict_proba(ligne)[:, 1]
+        probabilite = float(
+            appliquer_calibrateur(
+                self.calibrator, probabilite_brute, self.calibration_method
+            )[0]
+        )
 
         # Trois niveaux : sous la moitie du seuil, sous le seuil, au-dessus.
         if probabilite < self.threshold * 0.5:
