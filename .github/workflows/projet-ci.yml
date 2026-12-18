@@ -82,7 +82,22 @@ jobs:
         run: dvc remote add --local -d stockage "$RUNNER_TEMP/dvc-storage"
 
       - name: Rejouer la chaine complete (dvc repro)
-        run: dvc repro
+        run: |
+          set +e
+          dvc repro > dvc_repro.log 2>&1
+          code=$?
+          cat dvc_repro.log
+          if [ "$code" -ne 0 ]; then
+            # Les journaux detailles ne sont pas lisibles sans authentification :
+            # on recopie la fin de l'erreur en annotations publiques du check.
+            while IFS= read -r ligne; do
+              ligne="${ligne//'%'/'%25'}"
+              ligne="${ligne//$'\r'/'%0D'}"
+              ligne="${ligne//$'\n'/'%0A'}"
+              echo "::error title=dvc repro::${ligne}"
+            done < <(tail -n 25 dvc_repro.log)
+            exit "$code"
+          fi
 
       - name: Verifier les metriques du modele
         run: |

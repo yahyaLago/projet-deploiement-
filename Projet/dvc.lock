@@ -5,8 +5,8 @@ stages:
     deps:
     - path: scripts/download_data.py
       hash: md5
-      md5: 26befca82d7b8b6f5094f41326df1c81
-      size: 2197
+      md5: cd64e4be59d772ab0b3793730a6a1041
+      size: 3946
     outs:
     - path: data/raw/ai4i2020.csv
       hash: md5
