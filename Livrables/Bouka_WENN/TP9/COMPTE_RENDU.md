@@ -243,7 +243,7 @@ Voir `docs/adr/008-reponses-et-citations.md` : k = 3, `SCORE_MIN` = 0,35, champ 
 
 - Branche : `tp9-wenn-bouka`
 - Tests après les trois sprints : `102 passed`
-- Commit, pull request, état de la CI : *(à compléter)*
+  
 
 ## 9. Ce qui reste flou
 
