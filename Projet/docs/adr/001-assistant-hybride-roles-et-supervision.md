@@ -66,9 +66,11 @@ tarifaire au rôle technicien.
 - **Hors périmètre.** Pas de TLS ni d'annuaire de comptes : les clés restent
   des secrets d'environnement. Le rate limiting est en mémoire (remis à zéro
   au redémarrage, non partagé entre workers ; Redis ou reverse proxy pour
-  passer à l'échelle). Le stockage DVC distant configuré par défaut est un
-  dossier local (`dvc-storage/`, ignoré par Git) ; un vrai S3/SSH se branche
-  par `dvc remote modify --local stockage url ...`.
+  passer à l'échelle). Le stockage DVC distant est un bucket S3 sur MinIO
+  local (`docker-compose.storage.yml`, identifiants dans `.dvc/config.local`
+  ignoré par Git) ; la CI déclare un remote local dédié au runner. Pour un
+  stockage partagé, exposer MinIO/S3 et adapter `endpointurl` par
+  `dvc remote modify --local stockage ...`.
 
 ## Alternatives écartées
 

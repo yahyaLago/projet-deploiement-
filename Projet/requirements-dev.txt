@@ -8,6 +8,8 @@ ruff==0.17.4
 mlflow==3.18.0
 # Pipeline de donnees et de modele (dvc repro, dvc metrics show).
 dvc==3.67.1
+# Support du remote S3/MinIO (dvc push / pull vers le bucket `predimaint-dvc`).
+dvc-s3==3.3.0
 # MLflow et Streamlit tirent pyarrow ; a partir de pyarrow 18/23, le wheel
 # Linux exige numpy >= 2 alors que le projet epingle numpy 1.26 (API et tests).
 # pyarrow 17 fonctionne avec numpy 1.26 et couvre les usages MLflow/Streamlit.

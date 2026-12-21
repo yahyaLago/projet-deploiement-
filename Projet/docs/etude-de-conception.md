@@ -161,13 +161,16 @@ d'identifiant d'opérateur, pas de donnée nominative.
   téléchargement vérifié par SHA-256, l'étage `train` produit
   `models/model.joblib` et `reports/metrics.json`. `dvc repro` rejoue
   uniquement ce qui a changé (code, paramètres, données) ; `dvc metrics show`
-  relit les métriques du dernier run. Un **stockage distant** est configuré
-  dans `.dvc/config` (`stockage`, dossier local `dvc-storage/` ignoré par Git
-  par défaut ; surchargeable par `dvc remote modify --local stockage url
-  s3://...` ou `ssh://...`) : `dvc push` envoie données et modèle, `dvc pull`
-  les restaure et `dvc status -c` vérifie la synchronisation. La CI rejoue
-  `dvc repro`, contrôle les métriques, pousse, vérifie puis restaure par
-  `dvc pull` (job `pipeline-dvc`).
+  relit les métriques du dernier run. Un **stockage distant S3** est configuré
+  dans `.dvc/config` (`stockage`, bucket `predimaint-dvc` sur MinIO local lancé
+  séparément par `docker-compose.storage.yml`, ports 9100/9101 ; les
+  identifiants restent dans `.dvc/config.local`, ignoré par Git, et l'URL peut
+  être surchargée par `dvc remote modify --local stockage endpointurl ...`) :
+  `dvc push` envoie données et modèle, `dvc pull` les restaure et
+  `dvc status -c` vérifie la synchronisation. La CI installe `dvc-s3`,
+  déclare un remote local dédié au runner (`stockage-ci`), rejoue `dvc repro`,
+  contrôle les métriques, pousse, vérifie puis restaure par `dvc pull`
+  (job `pipeline-dvc`).
 - Les modèles entraînés sont hors Git eux aussi : ils se recréent avec
   `dvc repro` ou `python scripts/train.py`.
 - Un **générateur synthétique** (`predimaint.data.make_synthetic`) reproduit
@@ -458,6 +461,8 @@ local en échec ou réponse non conforme : **502**.
 | `PREDIMAINT_ADMIN_KEY` | clé admin historique (fiche tarifs, reindexation) | absente = pas d'admin |
 | `PREDIMAINT_API_KEYS` | clés par utilisateur `nom:role:cle,...` (`technicien` ou `admin`) | vide |
 | `PREDIMAINT_RATE_LIMIT` | requêtes par minute et par utilisateur (`0` = illimité) | `60` |
+| `PREDIMAINT_S3_ACCESS_KEY` | accès MinIO (compose stockage + `dvc remote modify --local`) | `predimaint` (exemple) |
+| `PREDIMAINT_S3_SECRET_KEY` | secret MinIO (jamais dans Git) | vide |
 | `PREDIMAINT_MODEL_PATH` | chemin de l'artefact | `models/model.joblib` |
 | `PREDIMAINT_DOCS_DIR` | dossier des fiches de maintenance | `docs/fiches` |
 | `PREDIMAINT_DATA_PATH` | CSV AI4I (aperçu `/dataset/summary`) | `data/raw/ai4i2020.csv` |
@@ -682,12 +687,14 @@ citations vérifiées côté LLM, et à terme signature des messages capteurs.
   (section 5.4). Isotone (Brier 0,0074) est disponible mais fait chuter le
   rappel à 0,838, sous le critère 0,85 ; un recalibrage périodique sur des
   données réelles serait nécessaire en production.
-- **Stockage DVC distant par défaut local.** `.dvc/config` configure un
-  remote `stockage` vers `dvc-storage/` (dossier ignoré par Git, équivalent
-  d'un partage réseau) et la CI rejoue `dvc repro`, pousse, vérifie et restaure
-  par `dvc pull`. Pour un vrai stockage externe (S3, SSH, partage d'équipe),
-  surcharger l'URL avec `dvc remote modify --local stockage url ...` et fournir
-  les identifiants ; aucun bucket réel n'est provisionné dans ce dépôt.
+- **Stockage DVC S3 local (MinIO).** `.dvc/config` configure un remote
+  `stockage` vers le bucket S3 `predimaint-dvc` d'un MinIO local
+  (`docker-compose.storage.yml`, API sur `127.0.0.1:9100`). Les identifiants
+  restent dans `.env` et `.dvc/config.local` (ignorés par Git) ; en CI, l'URL
+  est remplacée par un remote local dédié au runner (pas de MinIO sur GitHub
+  Actions), puis `dvc repro`, `push`, `status -c` et `pull` sont rejoués. Pour
+  un stockage d'équipe partagé, il suffit de pointer `endpointurl` vers un
+  MinIO/S3 distant et d'y recréer le bucket.
 - **Index sémantique non versionné.** `index/` est ignoré par Git et se
   reconstruit avec `python -m predimaint.rag_index` ou la route admin ; la CI
   valide la recherche TF-IDF, qui ne dépend d'aucun modèle externe.

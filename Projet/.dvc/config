@@ -1,9 +1,14 @@
 [core]
     remote = stockage
 ['remote "stockage"']
-    # Stockage distant par defaut : dossier local ignore par Git (simule un
-    # partage reseau). Pour un vrai stockage distant (S3, SSH, partage
-    # d'equipe), surcharger localement sans modifier ce fichier :
-    #   dvc remote modify --local stockage url s3://mon-bucket/predimaint
-    # puis `dvc push` / `dvc pull`.
-    url = ../dvc-storage
+    # Stockage objet S3 local (MinIO) : demarrer le service avec
+    #   docker compose -f docker-compose.storage.yml up -d
+    # Les identifiants ne sont pas dans Git : les poser une fois en local
+    # (ecrits dans .dvc/config.local, ignore par Git) :
+    #   dvc remote modify --local stockage access_key_id <acces>
+    #   dvc remote modify --local stockage secret_access_key <secret>
+    # En CI, un remote local dedie (stockage-ci) est ajoute par --local vers
+    # un dossier temporaire du runner (pas besoin de MinIO sur GitHub Actions).
+    url = s3://predimaint-dvc
+    endpointurl = http://127.0.0.1:9100
+    use_ssl = false

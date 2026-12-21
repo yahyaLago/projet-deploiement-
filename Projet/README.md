@@ -138,12 +138,13 @@ Projet/
 ├── reports/metrics.json          # métriques du dernier entraînement (suivi DVC)
 ├── reports/rag_metrics_*.json    # métriques hit@3 mesurées (TF-IDF, sémantique)
 ├── dvc.yaml, dvc.lock            # pipeline DVC
-├── .dvc/config                   # stockage distant DVC (dossier local par défaut)
+├── .dvc/config                   # stockage distant DVC (S3 MinIO local)
 ├── params.yaml                   # paramètres d'entraînement (DVC, calibration)
 ├── tests/                        # pytest (171 tests, hors ligne)
 ├── Dockerfile                    # image de l'API (fiches incluses, paquet installé)
 ├── Dockerfile.ui                 # image de l'interface (Streamlit + client, sans scikit-learn)
-├── docker-compose.yml
+├── docker-compose.yml            # API + UI
+├── docker-compose.storage.yml    # MinIO (stockage S3 pour DVC), séparé de l'API/UI
 └── requirements*.txt
 ```
 
@@ -161,7 +162,8 @@ pip install -r requirements-dev.txt
 pip install -e .                   # rend `predimaint` importable partout
 
 # 1. la configuration
-copy .env.example .env            # puis changez PREDIMAINT_API_KEY et PREDIMAINT_ADMIN_KEY
+copy .env.example .env            # puis renseignez les clés (le .env local, ignoré par Git,
+                                  # contient déjà celles des 4 membres et les accès MinIO)
 
 # 2a. la chaîne complète avec DVC (téléchargement vérifié + entraînement)
 dvc repro
@@ -381,25 +383,39 @@ dvc dag            # graphe download -> train
 ```
 
 `dvc.lock` et `reports/metrics.json` sont suivis dans Git ; `data/raw/` et
-`models/` restent hors Git. Un **stockage distant DVC** est configuré dans
-`.dvc/config` (`stockage`, dossier local `dvc-storage/` ignoré par Git, qui
-simule un partage réseau) :
+`models/` restent hors Git. Un **stockage distant DVC S3** est configuré dans
+`.dvc/config` : remote `stockage`, bucket `predimaint-dvc` sur un MinIO local
+(API S3 sur `127.0.0.1:9100`, console sur `http://127.0.0.1:9101`). MinIO est
+un service à part, lancé uniquement quand on en a besoin :
 
 ```bash
-dvc push           # envoie données et modèle vers le stockage distant
+# 1. démarrer le stockage objet
+docker compose -f docker-compose.storage.yml up -d
+
+# 2. une seule fois par poste : crédentials DVC dans .dvc/config.local (ignoré
+#    par Git) et création du bucket. Les valeurs viennent de .env :
+#    PREDIMAINT_S3_ACCESS_KEY / PREDIMAINT_S3_SECRET_KEY.
+dvc remote modify --local stockage access_key_id <acces>
+dvc remote modify --local stockage secret_access_key <secret>
+docker exec predimaint-minio mc alias set dvc http://127.0.0.1:9000 <acces> <secret>
+docker exec predimaint-minio mc mb --ignore-existing dvc/predimaint-dvc
+
+# 3. synchronisation
+dvc push           # envoie données et modèle vers MinIO
 dvc status -c      # vérifie que le cache et le stockage distant sont synchronisés
-dvc pull           # restaure données et modèle depuis le stockage distant
+dvc pull           # restaure données et modèle depuis MinIO
 ```
 
-Pour un vrai stockage distant (S3, SSH, partage d'équipe), surcharger
-localement sans modifier `.dvc/config` :
-`dvc remote modify --local stockage url s3://mon-bucket/predimaint` (ou
-`ssh://user@hote/chemin`). En CI, le job `pipeline-dvc` configure un stockage
-local au runner, rejoue `dvc repro` (téléchargement UCI vérifié par SHA-256
-puis entraînement), contrôle les métriques (`calibration == platt`,
-`rappel >= 0,85`, `F2 >= 0,80`), pousse vers ce stockage, vérifie
-`dvc status -c`, puis supprime données/modèle/cache et restaure le tout par
-`dvc pull`.
+Pour un autre stockage S3 (ou SSH), surcharger localement sans modifier
+`.dvc/config` : `dvc remote modify --local stockage endpointurl https://...`
+(ou à défaut `dvc remote modify --local stockage url s3://mon-bucket/predimaint`
+ou `ssh://user@hote/chemin`). En CI, le job `pipeline-dvc` installe `dvc-s3`,
+déclare un remote local dédié au runner (`stockage-ci` vers
+`$RUNNER_TEMP/dvc-storage`, sans MinIO), rejoue `dvc repro` (téléchargement UCI
+vérifié par SHA-256 puis entraînement),
+contrôle les métriques (`calibration == platt`, `rappel >= 0,85`,
+`F2 >= 0,80`), pousse vers ce stockage, vérifie `dvc status -c`, puis supprime
+données/modèle/cache et restaure le tout par `dvc pull`.
 
 ## Docker
 
@@ -456,7 +472,10 @@ l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
   `/predict` répond 503 avec la commande à lancer, l'assistant retombe en
   TF-IDF.
 - **Données hors Git, chaîne versionnée par DVC** : `dvc repro` rejoue
-  téléchargement vérifié puis entraînement.
+  téléchargement vérifié puis entraînement ; le remote `stockage` est un
+  bucket S3 sur MinIO local (`docker-compose.storage.yml`), identifiants dans
+  `.dvc/config.local` (ignoré par Git), et la CI utilise un remote local dédié
+  au runner.
 
 ## Suite
 
@@ -469,5 +488,5 @@ l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
       LLM local validé, extraction d'incident, refus sourcé, monitoring, dérive,
       évaluation hit@3, filtre d'injection, ADR
 - [x] Calibrer les probabilités (Platt / isotone) pour afficher un vrai risque
-- [x] Configurer un stockage DVC distant et rejouer `dvc repro` en CI
+- [x] Configurer un stockage DVC distant (S3 MinIO local) et rejouer `dvc repro` en CI
 - [x] Ajouter un rate limiting et des clés par utilisateur (au-delà du rôle)

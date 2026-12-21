@@ -79,11 +79,17 @@ jobs:
           # le pipeline n'a pas besoin, et dont le melange avec numpy 1.26
           # est deconseille (voir requirements.txt). pyarrow est epingle <18
           # car les wheels Linux recentes exigent numpy >= 2 (MLflow l'importe).
-          pip install -r requirements.txt mlflow==3.18.0 dvc==3.67.1 "pyarrow<18"
+          # dvc-s3 est installe car .dvc/config declare un remote S3 (MinIO en
+          # local) ; en CI un remote local dedie (stockage-ci) prend le relais.
+          pip install -r requirements.txt mlflow==3.18.0 dvc==3.67.1 dvc-s3==3.3.0 "pyarrow<18"
           pip install --no-deps -e .
 
       - name: Configurer un stockage distant local au runner
-        run: dvc remote add --local -d stockage "$RUNNER_TEMP/dvc-storage"
+        run: |
+          # Le remote suivi `stockage` est un S3/MinIO (endpointurl, use_ssl) :
+          # on declare un remote local distinct et on le passe par defaut
+          # uniquement dans .dvc/config.local du runner.
+          dvc remote add --local -d stockage-ci "$RUNNER_TEMP/dvc-storage"
 
       - name: Rejouer la chaine complete (dvc repro)
         run: |

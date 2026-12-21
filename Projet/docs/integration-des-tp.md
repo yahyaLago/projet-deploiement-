@@ -49,8 +49,13 @@ adaptée au sujet, et **ce qui le prouve** (test ou mesure).
 - Calibration (18/12/2026) : Platt retenue par défaut (seuil 0,27, Brier
   0,00818 contre 0,00881 brut, rappel et F2 0,853) ; isotone (Brier 0,00739)
   écartée car son rappel tombe à 0,838 sous le critère 0,85.
-- DVC distant : `dvc push`, `dvc status -c` puis `dvc pull` après suppression
-  des données, du modèle et du cache local ont restauré les deux artefacts.
+- DVC distant (S3 MinIO local, bucket `predimaint-dvc`) : `dvc push`,
+  `dvc status -c` puis `dvc pull` après suppression des données, du modèle et
+  du cache local ont restauré les deux artefacts depuis MinIO.
+- Clés API : `PREDIMAINT_API_KEYS` généré dans `.env` (Yahya, Ahmed et Wenn
+  techniciens, Mazine admin) ; vérifié par HTTP : clé générique et clés
+  individuelles 200 sur `/predict`, technicien 403 sur `/assistant/reindex`,
+  clé absente ou fausse 401.
 - Sécurité : clés par utilisateur (`PREDIMAINT_API_KEYS`), quota de 60 req/min
   par défaut, 429 avec `Retry-After` au-delà, sans bloquer les autres clés.
 - Suite de tests : **171 passed** en ~40 s, sans réseau, sans Ollama, sans le
@@ -68,10 +73,12 @@ adaptée au sujet, et **ce qui le prouve** (test ou mesure).
 
 ## Ce qui reste volontairement hors périmètre
 
-- Stockage DVC distant par défaut **local** (`dvc-storage/`, ignoré par Git,
-  qui simule un partage réseau) : la CI rejoue `dvc repro`, pousse et restaure
-  via ce remote ; aucun bucket S3/SSH réel n'est provisionné, mais l'URL se
-  surcharge par `dvc remote modify --local stockage url ...`.
+- Stockage DVC S3 **local** (MinIO, `docker-compose.storage.yml`, bucket
+  `predimaint-dvc`) : c'est un vrai stockage objet S3 avec `dvc-s3`, mais il
+  tourne sur ce poste ; pour un partage entre plusieurs machines, il faut
+  exposer MinIO/S3 sur le réseau et adapter `endpointurl` via
+  `dvc remote modify --local stockage ...`. La CI déclare un remote local
+  dédié au runner (`stockage-ci`).
 - Pas de TLS ni d'annuaire de comptes : les clés par utilisateur restent des
   secrets d'environnement et le limiteur de débit vit en mémoire, par processus
   (remis à zéro au redémarrage ; pour plusieurs workers, prévoir Redis ou un

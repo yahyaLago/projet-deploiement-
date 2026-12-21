@@ -35,7 +35,8 @@ dvc metrics show   # seuil, F2, rappel, Brier, ...
 ```
 
 `dvc.lock` fige les empreintes des données et du modèle. Un stockage distant
-`stockage` est configuré dans `.dvc/config` (dossier local `dvc-storage/`
-ignoré par Git, surchargeable par `dvc remote modify --local stockage url ...`) :
-`dvc push`, `dvc status -c` et `dvc pull` synchronisent données et modèle.
+S3 `stockage` est configuré dans `.dvc/config` (bucket `predimaint-dvc` sur
+MinIO local, lancé par `docker compose -f docker-compose.storage.yml up -d` ;
+identifiants dans `.dvc/config.local`, ignoré par Git) : `dvc push`,
+`dvc status -c` et `dvc pull` synchronisent données et modèle.
 `dvc repro` sait aussi tout reconstruire depuis l'URL UCI vérifiée par SHA-256.

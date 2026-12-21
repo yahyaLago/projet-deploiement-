@@ -157,10 +157,12 @@ mode 100 % hors ligne : `PREDIMAINT_LLM_ENABLED=0`.
 2. DVC note dans `dvc.lock` l'empreinte des entrées et des sorties : on sait
    toujours quel CSV et quel code ont produit le modèle.
 3. `dvc push` envoie données et modèle vers le stockage distant `stockage`
-   (dossier local `dvc-storage/` par défaut, ignoré par Git) ; `dvc status -c`
-   vérifie la synchronisation et `dvc pull` restaure les fichiers après
-   suppression. Un vrai stockage S3/SSH se branche par
-   `dvc remote modify --local stockage url ...`.
+   (bucket S3 `predimaint-dvc` sur MinIO local, démarré par
+   `docker compose -f docker-compose.storage.yml up -d`, identifiants dans
+   `.dvc/config.local` ignoré par Git) ; `dvc status -c` vérifie la
+   synchronisation et `dvc pull` restaure les fichiers après suppression. Un
+   autre stockage S3/SSH se branche par `dvc remote modify --local stockage
+   ...`.
 
 Sans réseau, un générateur synthétique (`make_synthetic`) permet de faire
 tourner les tests et la CI.
@@ -460,10 +462,12 @@ extraction d'incident ~8,7 s ; test de charge p95 **66,8 ms** pour 100 requêtes
   (60 req/min par défaut, 429 + `Retry-After`), mais pas de TLS ni d'annuaire
   de comptes ; le limiteur est remis à zéro au redémarrage et propre à chaque
   worker (Redis ou reverse proxy pour un déploiement multi-workers).
-- **Stockage DVC distant local par défaut** : `.dvc/config` pointe vers
-  `dvc-storage/` (ignoré par Git), et la CI rejoue `dvc repro`, `push`,
-  `status -c` et `pull`. Pour un vrai stockage externe (S3, SSH), surcharger
-  l'URL par `dvc remote modify --local stockage url ...`.
+- **Stockage DVC S3 local (MinIO)** : `.dvc/config` pointe vers le bucket
+  `predimaint-dvc` d'un MinIO local (`docker-compose.storage.yml`), avec les
+  identifiants dans `.dvc/config.local` (ignoré par Git). La CI déclare un
+  remote local dédié au runner (`stockage-ci`) puis rejoue `dvc repro`, `push`,
+  `status -c` et `pull`. Pour un stockage partagé entre plusieurs postes, il
+  faut exposer le MinIO/S3 sur le réseau et pointer `endpointurl` dessus.
 - **Publication ghcr** : le job existe pour les tags `v*`, mais le push réel
   dépend des droits du compte sur le package.
 - **TP8 « deux PC »** : non réalisé (un seul poste disponible) ; l'API accepte
