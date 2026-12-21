@@ -29,6 +29,7 @@ score, les briques vues pendant les TP :
 
 Liens utiles :
 
+- Guide de compréhension (flow de bout en bout, rôle des technologies, où voir le résultat) : [`docs/comprendre-le-projet.md`](docs/comprendre-le-projet.md)
 - Étude de conception : [`docs/etude-de-conception.md`](docs/etude-de-conception.md)
 - Histoire et workflow complet (but, construction, technologies) : [`docs/histoire-workflow.md`](docs/histoire-workflow.md)
 - Intégration des acquis TP1 à TP9 : [`docs/integration-des-tp.md`](docs/integration-des-tp.md)
@@ -102,6 +103,7 @@ question hors corpus (recette de tarte aux pommes) **refusée** avec le message
 Projet/
 ├── docs/
 │   ├── etude-de-conception.md    # le livrable demandé
+│   ├── comprendre-le-projet.md   # guide simple : flow, technologies, où voir le résultat
 │   ├── histoire-workflow.md      # but, histoire, workflow et rôle des technologies
 │   ├── integration-des-tp.md     # correspondance TP1-TP9 -> briques du projet
 │   ├── adr/001-...md             # décision : assistant hybride, rôles, supervision
