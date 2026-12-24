@@ -4,7 +4,7 @@
 **Groupe :** G1 5IADATA Moulay Youssef  
 **Date :** 03/12/2026  
 **Dépôt du projet (CI, image, tags) :** [wennbm06-afk/WennTP7](https://github.com/wennbm06-afk/WennTP7), dossier `TP/TP7`  
-**Rendu :** [projet-deploiement-](https://github.com/yahyaLago/projet-deploiement-), dossier `Livrables/Bouka_WENN/TP7`
+**Rendu :** [projet-deploiement-](https://github.com/yahyaLago/projet-deploiement-), dossier `Livrables/Bouka_WENN/TP07`
 
 > Remplissez chaque partie dans ce fichier, puis rendez-le avec la pull request du TP7.
 > Collez les sorties du terminal entre les lignes ``` (trois accents graves).

@@ -1,6 +1,6 @@
 # Compte rendu · TP6 : conteneuriser MaintAI (Docker, Docker Compose)
 
-**Étudiant :** Wenn BOUKA  ·  **Groupe :** Yahya BAID, Ahmed RAOUI, Wenn BOUKA, Mazine CHATER  ·  **Date :** 26/11/2026 à 15:45  ·  **Dossier :** `Livrables/Bouka_WENN/TP6`
+**Étudiant :** Wenn BOUKA  ·  **Groupe :** Yahya BAID, Ahmed RAOUI, Wenn BOUKA, Mazine CHATER  ·  **Date :** 26/11/2026 à 15:45  ·  **Dossier :** `Livrables/Bouka_WENN/TP06`
 
 > **Conditions d'exécution, en toute transparence.**
 > - Le code (Dockerfile, `.dockerignore`, `compose.yaml`, `ui/app.py`), les tests `pytest` et les essais de l'API lancée avec Uvicorn hors conteneur ont été réalisés par un assistant IA (Claude), dans un environnement Linux cloud (Python 3.11.18), le 26/11/2026.
@@ -9,7 +9,7 @@
 
 ---
 
-## 1. Mise en place (dans `Livrables/Bouka_WENN/TP6`)
+## 1. Mise en place (dans `Livrables/Bouka_WENN/TP06`)
 
 Sortie de `docker run hello-world` (première ligne utile) et de `docker version` :
 

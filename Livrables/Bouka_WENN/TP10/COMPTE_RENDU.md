@@ -6,7 +6,7 @@
 
 ## 1. Mise en place (dans `Livrables/Bouka_WENN/TP10`)
 
-Je suis reparti de mon TP9 (`Livrables/Bouka_WENN/TP9`, copié sans modèle, données ni `.env`), puis j'ai ajouté les
+Je suis reparti de mon TP9 (`Livrables/Bouka_WENN/TP09`, copié sans modèle, données ni `.env`), puis j'ai ajouté les
 cinq fichiers de tests du TP10 utilisés par le groupe : `test_evaluation.py`, `test_explain.py`, `test_explain_api.py`,
 `test_comportement.py` et `test_model_card.py`. Je n'ai pas pu lancer l'archive du starter : je n'ai donc pas de compte
 initial des échecs à donner.

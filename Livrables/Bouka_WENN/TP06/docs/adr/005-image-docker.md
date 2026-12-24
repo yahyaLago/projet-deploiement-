@@ -1,6 +1,6 @@
 # ADR 005 : le modèle par un volume, les données et les secrets hors de l'image Docker
 
-Date : 26/11/2026 · Auteurs : Wenn BOUKA (dossier `Livrables/Bouka_WENN/TP6`)
+Date : 26/11/2026 · Auteurs : Wenn BOUKA (dossier `Livrables/Bouka_WENN/TP06`)
 
 ## Contexte
 MaintAI doit tourner sur un serveur où personne ne prépare de `.venv` : l'API et l'interface sont livrées dans une image Docker `maintai:0.4.0`. Il faut décider ce qui entre dans cette image (partageable, reconstruite à chaque changement de code) et ce qui arrive au lancement, sachant que le modèle est réentraîné et versionné indépendamment du code (TP5, MLflow et DVC) et que la clé API est un secret.
