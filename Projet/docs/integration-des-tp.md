@@ -102,9 +102,14 @@ adaptée au sujet, et **ce qui le prouve** (test ou mesure).
   se reconstruit avec `python -m predimaint.rag_index` ou le bouton admin, et
   la CI valide la recherche TF-IDF qui ne dépend de rien.
 - **Publication ghcr (TP7)** : le job `publier-image` est en place et ne
-  s'exécute que sur un tag `v*`. Le push réel dépend des droits du compte sur le
-  package `ghcr.io/<owner>/predimaint` (l'ancien essai sur `maintai` avait
-  échoué en `permission_denied: write_package`).
+  s'exécute que sur un tag `v*`. Les tags `v1.0.0` (TP10) et `v1.0` (projet)
+  sont poussés ; sur leurs runs, les tests, le pipeline DVC, le build Docker et
+  le test de charge sont verts, mais l'étape de publication échoue en
+  `permission_denied: write_package` pour `maintai` comme pour `predimaint` :
+  le compte GitHub n'a pas les droits d'écriture sur ces packages. Les images
+  sont construites mais pas publiées ; il faut corriger le réglage du package
+  (ou se connecter avec un jeton qui a `write:packages`) puis relancer le job
+  sur le tag.
 - **TP8, exercice « deux PC »** : non réalisé ici (un seul poste disponible).
   La mesure a été faite sur un PC avec Ollama local ; le protocole de mesure
   distante est décrit dans le compte rendu, et l'API accepte `PREDIMAINT_LLM_URL`

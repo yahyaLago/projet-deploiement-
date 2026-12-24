@@ -295,10 +295,13 @@ vérification reste nécessaire. »
 
 Version et livraison : `__version__ = "1.0.0"` dans `maintai/__init__.py`, la
 même version dans `pyproject.toml` et dans la fiche, puis `pip install -e .` à
-nouveau. Tag `v1.0.0` poussé : la CI publie l'image
-`ghcr.io/<compte>/maintai:v1.0.0` (si les droits `write_package` du compte le
-permettent ; à défaut, l'image est construite par la CI mais la publication
-est refusée par GitHub).
+nouveau. Tag `v1.0.0` poussé : la CI construit l'image et tente de publier
+`ghcr.io/<compte>/maintai:v1.0.0`. Résultat observé sur le run du tag
+`v1.0.0` : tous les jobs de tests et de build sont **verts** (dont `tp10`,
+`test`, `tp8`, `tp9`, `tp9-yahya`, `tp9-wenn`), seul le job `image` échoue à
+l'étape de publication avec `permission_denied: write_package` : le compte
+GitHub n'a pas les droits d'écriture sur le package `maintai`. L'image est
+donc construite mais pas publiée tant que ce réglage GitHub n'est pas corrigé.
 
 ### Classement des fichiers de `tests/` par niveau
 
@@ -327,6 +330,10 @@ est refusée par GitHub).
 - CI : job `tp10` dans `.github/workflows/ci.yml` (racine), qui rejoue les
   mêmes étapes sur `Livrables/Mazine_CHATER/TP10` ; le workflow local TP10
   reste valable pour le dépôt `TP/TP10` du starter.
+- Runs GitHub Actions du 24/12/2026 : branche `main` (commit `64db4de`) →
+  runs `51601338571` (`ci`) et `51601338663` (`Projet - CI`) **verts** ; tag
+  `v1.0.0` → run `51601953086` : job `tp10` **vert**, seul le job `image`
+  (publication ghcr) échoue en `permission_denied: write_package`.
 
 ### Ticket de sortie (séance 12)
 

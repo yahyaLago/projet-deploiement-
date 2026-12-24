@@ -73,7 +73,7 @@ Liens utiles :
 | Test de charge (`scripts/load_test.py`, p95 < 150 ms) | fait et vert |
 | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI) | faits |
 | CI GitHub Actions (ruff + pytest + wheel + hit@3 + DVC repro/distante + build Docker + test de charge) | faite |
-| Publication des images sur ghcr.io sur tag `v*` (TP7) | job prêt dans la CI |
+| Publication des images sur ghcr.io sur tag `v*` (TP7) | job prêt : images construites ; publication refusée par GitHub (`permission_denied: write_package`) sur les tags `v1.0`/`v1.0.0`, réglage du package à corriger |
 
 **Résultat mesuré** (AI4I, 8 000 cycles d'entraînement / 2 000 de test,
 calibration Platt, seuil 0,27) : rappel **0,853**, F2 **0,853**, précision
@@ -444,7 +444,12 @@ la déclaration du paquet et l'empreinte SHA-256 des données. La CI
 `dvc push`/`dvc status -c`/`dvc pull` sur un stockage distant local au runner),
 la construction de l'image Docker avec un contrôle `/health`, puis le test de
 charge sur un petit modèle synthétique (`PREDIMAINT_RATE_LIMIT=0`). Un tag `v*`
-déclenche en plus la publication des images API et UI sur `ghcr.io`.
+déclenche en plus la publication des images API et UI sur `ghcr.io`. Les tags
+`v1.0.0` (TP10) et `v1.0` (projet) sont poussés sur `main` : sur ces runs, tous
+les jobs (tests 206, DVC, build Docker, test de charge) sont verts ; seul le
+job de publication ghcr échoue avec `permission_denied: write_package` (le
+compte GitHub n'a pas le droit d'écrire le package), donc les images sont
+construites mais pas publiées tant que le réglage du package n'est pas corrigé.
 
 ### Suivi MLflow (TP5)
 
