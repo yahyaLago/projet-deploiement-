@@ -147,6 +147,37 @@ jobs:
       - name: Lancer les tests du TP9 (hors ligne, sans Ollama)
         run: pytest
 
+  # TP10 : mesurer par le cout, expliquer les alertes, fiche modele et version 1.0.0.
+  # Aucune bibliotheque nouvelle : SHAP est calcule a la main sur la regression logistique.
+  tp10:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Livrables/Mazine_CHATER/TP10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: Livrables/Mazine_CHATER/TP10/requirements.txt
+      - name: Installer les bibliotheques puis le package (TP10)
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+      - name: Verifier le style (TP10)
+        run: ruff check maintai tests ui
+      - name: Generer les donnees puis entrainer le modele (TP10)
+        run: |
+          python -m maintai.dataset
+          python -m maintai.train
+      - name: Verifier le tableau des seuils et le seuil choisi (TP10)
+        run: python -m maintai.evaluation
+      - name: Verifier l'explication locale (TP10)
+        run: python -m maintai.explain
+      - name: Lancer les tests du TP10 (hors ligne)
+        run: python -m pytest
+
   # TP9 de Wenn Bouka : les mêmes étapes que le ci.yml du starter, dans un job à part,
   # pour ne pas remplacer les vérifications des TP7 et TP8. Pas d'Ollama : faux LLM, faux embedding.
   tp9-wenn:
