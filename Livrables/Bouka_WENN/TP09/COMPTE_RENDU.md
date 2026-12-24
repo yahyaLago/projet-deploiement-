@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Mise en place (dans `Livrables/Bouka_WENN/TP9`)
+## 1. Mise en place (dans `Livrables/Bouka_WENN/TP09`)
 
 Dernière ligne de `python -m pytest` avant d'écrire le moindre code :
 
