@@ -315,7 +315,6 @@ Classement des tests par niveau :
 - Branche : `tp10-wenn-bouka`
 - Vérifications locales : `ruff check maintai tests ui scripts` OK ; `python -m maintai.evaluation` et
   `python -m maintai.explain` OK ; `python -m pytest` → `133 passed`
-- Commit, pull request, état de la CI : *(à compléter)*
 - Tag : le groupe a déjà posé `v1.0.0` sur `main` ; je n'en crée pas un second.
 
 ## 6. Ticket de sortie
