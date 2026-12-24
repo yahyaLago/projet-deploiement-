@@ -81,15 +81,19 @@ class Predictor:
             "calibration": self.calibration_method,
         }
 
+    def probabilites(self, X: Any) -> Any:
+        """Probabilites calibrees pour un tableau de variables deja construit.
+
+        Sert a `/predict` et a l'explication locale (`/explain`), pour que les
+        deux routes appliquent exactement la meme calibration.
+        """
+        brute = self.model.predict_proba(X)[:, 1]
+        return appliquer_calibrateur(self.calibrator, brute, self.calibration_method)
+
     def predict(self, reading: SensorReading) -> dict[str, Any]:
         """Renvoie la probabilite, la decision, le niveau d'alerte et les facteurs."""
         ligne = reading_to_frame(reading)
-        probabilite_brute = self.model.predict_proba(ligne)[:, 1]
-        probabilite = float(
-            appliquer_calibrateur(
-                self.calibrator, probabilite_brute, self.calibration_method
-            )[0]
-        )
+        probabilite = float(self.probabilites(ligne)[0])
 
         # Trois niveaux : sous la moitie du seuil, sous le seuil, au-dessus.
         if probabilite < self.threshold * 0.5:

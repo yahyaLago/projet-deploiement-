@@ -2,8 +2,8 @@
 
 **Sujet n° 1** — Composant ML obligatoire + assistant RAG (optionnel)
 **Groupe :** Mazine CHATER, Yahya BAID, Wenn BOUKA, Ahmed RAOUI
-**Version :** 3.0 — enrichie avec les acquis TP1 à TP9 (projet livré le 16/12/2026, enrichi le 17/12/2026)
-**Date :** 17/12/2026
+**Version :** 3.1 — enrichie avec les acquis TP1 à TP10 (projet livré le 16/12/2026, enrichi jusqu'au 24/12/2026)
+**Date :** 24/12/2026
 
 > Ce document suit la trame imposée : sections 1 à 5 (cahier de cadrage),
 > puis sections 6 à 9 (architecture, choix technologiques, risques, limites).
@@ -246,6 +246,7 @@ de production.
 | 5 | Disponibilité | **100 % de HTTP 200** sur entrées valides | même test de charge |
 | 6 | Tests | **100 % verts en CI** | `pytest` sur GitHub Actions |
 | 7 | Traçabilité | chaque run enregistré dans **MLflow** (params, métriques, modèle) | UI MLflow / `mlruns/` |
+| 8 | Coût des erreurs (TP10) | seuil 0,27 ≤ 115 000 DH sur le test (10 000 DH / panne ratée, 1 500 DH / fausse alerte) | `python -m predimaint.evaluation`, ADR 009 |
 
 Tant que le critère 1 ou 2 n'est pas atteint, le modèle n'est pas considéré
 comme déployable, même si l'exactitude est flatteuse.
@@ -312,7 +313,47 @@ de mesure).
 
 **Variables qui portent le signal** : vitesse de rotation (0,20), couple
 (0,19), puissance (0,19), usure (0,13), contrainte usure × couple (0,12).
-Les températures comptent moins, sauf pour HDF.
+Les températures comptent moins, sauf pour HDF. L'importance globale est
+exposée par `POST /explain` et détaillée dans `docs/model_card.md`.
+
+### 5.5 Coût des erreurs et seuil (TP10, 24/12/2026)
+
+Le chef d'atelier donne un prix aux erreurs : **10 000 DH** par panne ratée
+(FN) et **1 500 DH** par fausse alerte (FP). Si les probabilités sont justes,
+alerter vaut la peine quand `p × 10 000 > (1 − p) × 1 500`, soit un seuil
+théorique de **0,130**. Depuis le TP10, le seuil ne se choisit plus « à l'œil »
+sur le F1 : il se justifie par le coût (`docs/adr/009-seuil-par-le-cout.md`).
+
+| Seuil | Rappel | Précision | F2 | FN | FP | Coût test (DH) |
+|---|---|---|---|---|---|---|
+| 0,15 | 0,868 | 0,621 | 0,804 | 9 | 36 | 144 000 |
+| 0,20 | 0,868 | 0,738 | 0,838 | 9 | 21 | 121 500 |
+| 0,25 | 0,853 | 0,841 | 0,850 | 10 | 11 | 116 500 |
+| **0,27 (retenu)** | **0,853** | **0,853** | **0,853** | **10** | **10** | **115 000** |
+| 0,30 | 0,853 | 0,879 | 0,858 | 10 | 8 | 112 000 |
+| 0,31 | 0,853 | 0,892 | 0,861 | 10 | 7 | 110 500 |
+| 0,35 | 0,838 | 0,891 | 0,848 | 11 | 7 | 120 500 |
+
+Sur la validation croisée calibrée (8 000 cycles d'entraînement, 271 pannes),
+le seuil F2 reste 0,27 (rappel 0,849) ; le minimum de coût y est 0,37
+(463 500 DH) mais ferait tomber le rappel à 0,845, sous le critère 0,85.
+Le minimum observé sur le test (0,31, 110 500 DH) n'est pas utilisé pour
+choisir : ce serait un surajustement. **Le seuil 0,27 est conservé** : il tient
+le critère de rappel 0,85 sur le test et reste à 4 500 DH (3,9 %) du minimum
+observé, pour un coût de 115 000 DH (10 FN, 10 FP) sur 2 000 cycles. Si les
+coûts changent, relancer `python -m predimaint.evaluation --cout-panne ...
+--cout-alerte ...`, mettre à jour l'ADR 009 et la fiche du modèle.
+
+**Explications (TP10).** `POST /explain` renvoie l'importance globale de la
+forêt (somme = 1) et, pour un relevé, la variation de probabilité quand chaque
+variable est remise à sa moyenne d'entraînement. Ce n'est pas une décomposition
+additive exacte (une forêt n'est pas linéaire) : la réponse l'annonce avec
+`additive: false` et `residual`. Exemple réel pour une machine usée et
+surchargée (type L, 300 K / 302 K, 1 200 tr/min, 70 N·m, 240 min) :
+probabilité **0,8694** (alerte), effets `wear_torque` +0,4017, `torque_nm`
++0,3132, `rotational_speed_rpm` +0,1218, `tool_wear_min` +0,1041, `residual`
+−0,0624. Ces explications décrivent le modèle, pas la cause physique d'une
+panne.
 
 ---
 
@@ -321,10 +362,11 @@ Les températures comptent moins, sauf pour HDF.
 | Composant exigé | Spécification | Réalisation dans le dépôt |
 |---|---|---|
 | Modèle ML + suivi | Pipeline reproductible, MLflow (params, métriques, artefact), DVC pour les données | `src/predimaint/train.py`, `dvc.yaml`, `dvc.lock`, `params.yaml`, `scripts/download_data.py`, `scripts/train.py`, `reports/metrics.json`, MLflow (`mlflow.db`, `mlruns/`) |
-| API documentée et sécurisée | FastAPI, endpoints de prédiction, d'assistant, d'incident et de supervision, validation Pydantic, clé `X-API-Key`, rôles technicien/admin, CORS, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py`, `config.py` |
+| API documentée et sécurisée | FastAPI, endpoints de prédiction, d'explication, d'assistant, d'incident et de supervision, validation Pydantic, clé `X-API-Key`, rôles technicien/admin, CORS, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py`, `config.py` |
 | Interface utilisateur | Streamlit en quatre onglets : prédiction (score, alertes, facteurs, mode probable, assistant), incident (LLM local), données (AI4I), supervision (santé, stats, dérive, réindex admin) | `ui/app.py` |
 | Client web | Page statique `fetch` avec `X-API-Key`, CORS restreint, prédiction et assistant | `web/index.html` |
-| Tests | pytest : prétraitement, entraînement, calibration, endpoints, 401/403/422/429/502/503, CORS, rôles, clés par utilisateur, rate limiting, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, client Python, CLI, paquet | `tests/` (171 tests, hors ligne) |
+| Tests | pytest : prétraitement, entraînement, calibration, coût et seuil, explication (`/explain`) et comportement du modèle, fiche du modèle, endpoints, 401/403/422/429/502/503, CORS, rôles, clés par utilisateur, rate limiting, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, client Python, CLI, paquet | `tests/` (206 tests, hors ligne) |
+| Coût et explication (TP10) | Seuil justifié par le coût (10 000 DH / 1 500 DH), `POST /explain` (importance globale + effet local), fiche du modèle, tests de comportement | `src/predimaint/evaluation.py`, `src/predimaint/explain.py`, `docs/adr/009-seuil-par-le-cout.md`, `docs/model_card.md`, `tests/test_evaluation.py`, `tests/test_explain*.py`, `tests/test_comportement.py`, `tests/test_model_card.py` |
 | Conteneurisation | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI), fiches embarquées dans l'image API, volumes `index/` et `logs/` | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
 | Assistant RAG (optionnel) | Question en langage naturel sur les fiches, réponse sourcée ou refus | **fait** : `corpus.py`, `rag.py`, `rag_index.py`, `llm.py`, `docs/fiches/` (6 fiches), `POST /assistant`, onglet de l'UI — TF-IDF hors ligne + embeddings Ollama optionnels + LLM local validé, hit@3 évalué |
 | Supervision et dérive | Journal des requêtes, compteurs `/stats`, journal des prédictions, détection de dérive `/drift` et CLI | `monitoring.py`, `drift.py`, `logs/predictions.jsonl`, onglet Supervision |
@@ -335,7 +377,7 @@ Les températures comptent moins, sauf pour HDF.
 `GET /health` (public) :
 
 ```json
-{"status": "ok", "model_loaded": true, "version": "0.2.0"}
+{"status": "ok", "model_loaded": true, "version": "1.0.0"}
 ```
 
 `POST /predict` (en-tête `X-API-Key` obligatoire) :
@@ -365,7 +407,7 @@ Réponse :
     {"feature": "wear_torque", "value": 0.0, "contribution": 0.258},
     {"feature": "power_w", "value": 6951.591, "contribution": 0.161}
   ],
-  "model_version": "0.2.0"
+  "model_version": "1.0.0"
 }
 ```
 
@@ -375,6 +417,16 @@ tr/min, PWF si puissance hors [3 500 ; 9 000] W, OSF si usure × couple > 11 000
 sinon `null`). Ce **n'est pas** une sortie du modèle : c'est une règle
 physique qui sert à orienter l'assistant documentaire. Avec 240 min d'usure,
 le score reste sous le seuil (alerte `low`) mais `likely_mode` vaut `TWF`.
+
+`POST /explain` (en-tête `X-API-Key` obligatoire, même corps que `/predict`) :
+renvoie l'importance globale (`global_importance`) et l'effet local de chaque
+variable (`contributions` triées par valeur absolue, `base_probability`,
+`residual`, `additive`), avec `threshold`, `alert`, `alert_level` et
+`model_version`. La probabilité renvoyée est exactement celle de `/predict`
+(0,8694 pour la machine usée et surchargée de la section 5.5) ; comme la forêt
+n'est pas additive, `additive` vaut `false` et
+`base_probability + somme(contributions) + residual = failure_probability`.
+Sans clé : 401 ; valeur hors plages : 422 ; sans modèle : 503.
 
 `POST /assistant` (en-tête `X-API-Key` obligatoire) :
 
@@ -429,6 +481,7 @@ Autres routes :
 | `GET /dataset/summary` | public | aperçu AI4I (503 sans CSV) |
 | `GET /drift` | public | dérive des entrées (`?last=100`) |
 | `POST /predict` | clé | score de panne + journalisation |
+| `POST /explain` | clé | importance globale + effet local des variables (TP10) |
 | `POST /assistant` | clé | réponse sourcée ou refus, filtrée par rôle |
 | `POST /assistant/reindex` | **admin** | recharge les fiches et reconstruit l'index (403 sinon) |
 | `POST /incident` | clé | message libre → `Incident` validé par le LLM local |
@@ -710,12 +763,13 @@ citations vérifiées côté LLM, et à terme signature des messages capteurs.
 | J1 — Cadrage | sections 1 à 5, choix du jeu de données | **fait** |
 | J2 — Socle | dépôt, structure, téléchargement des données, générateur de test, DVC | **fait** (`dvc repro` rejoue download → train) |
 | J3 — Modèle | entraînement RF + baselines, métriques, MLflow, calibration Platt/isotone | **fait** (Platt, seuil 0,27 ; F2 0,853 ; rappel 0,853 ; Brier 0,00818) |
-| J4 — Service | API FastAPI, validation, clés par utilisateur, rôles, rate limiting, tests, Docker | **fait** (171 tests, `docker compose` validé) |
+| J4 — Service | API FastAPI, validation, clés par utilisateur, rôles, rate limiting, tests, Docker | **fait** (206 tests, `docker compose` validé) |
 | J5 — Interface | Streamlit : quatre onglets (prédiction, incident, données, supervision) + client web statique | **fait** |
 | J6 — CI et durcissement | GitHub Actions : ruff, pytest, hit@3, DVC `repro` + stockage distant + `pull`, build Docker, fumée `/health`, test de charge | **fait** (`Projet — CI` vert ; p95 mesuré 66,8 ms) |
 | J7 — RAG (option) | corpus de fiches, recherche, citations, refus | **fait** : 6 fiches, assistant TF-IDF + sémantique optionnelle, `POST /assistant`, onglet dédié, tests de refus et de citations |
 | J8 — Documentation | étude finalisée, README, fiches, ADR, intégration des TP, commentaires | **fait** |
-| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 171 tests hors ligne |
+| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 206 tests hors ligne |
+| J10 — Acquis TP10 | coût des erreurs et seuil justifié (ADR 009), explication des alertes (`POST /explain`), fiche du modèle, tests de comportement, version 1.0.0 | **fait** : seuil 0,27 conservé (115 000 DH sur 2 000 cycles), `docs/model_card.md`, 206 tests hors ligne, tag `v1.0` |
 
 ---
 

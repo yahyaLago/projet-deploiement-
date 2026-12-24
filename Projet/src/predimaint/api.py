@@ -8,6 +8,7 @@ Endpoints :
 - `GET  /dataset/summary`     : apercu du jeu de donnees (onglet Donnees) ;
 - `GET  /drift`               : derive des entrees par rapport a l'entrainement ;
 - `POST /predict`             : score de panne (cle `X-API-Key` obligatoire) ;
+- `POST /explain`             : importance globale + effet local des variables (TP10) ;
 - `POST /assistant`           : reponse sourcee sur les fiches, filtree par role ;
 - `POST /assistant/reindex`   : recharge les fiches et l'index (cle admin, 403 sinon) ;
 - `POST /incident`            : message libre -> incident structure par le LLM local.
@@ -34,6 +35,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .data import load_ai4i
 from .drift import analyser_derive
+from .explain import contributions_locales, importance_globale
+from .features import FEATURES, reading_to_frame
 from .llm import (
     LLM,
     Incident,
@@ -58,6 +61,7 @@ from .schemas import (
     DatasetColumnStats,
     DatasetSummaryResponse,
     DriftResponse,
+    ExplainResponse,
     HealthResponse,
     IncidentMessage,
     ModelInfoResponse,
@@ -221,6 +225,7 @@ def racine() -> dict:
             "/dataset/summary",
             "/drift",
             "/predict",
+            "/explain",
             "/assistant",
             "/assistant/reindex",
             "/incident",
@@ -263,6 +268,39 @@ def predict(
         # lecture seule, disque plein), la prediction reste servie.
         logger.warning("Journal des predictions inaccessible : %s", err)
     return PredictionResponse(**resultat)
+
+
+@app.post(
+    "/explain",
+    response_model=ExplainResponse,
+    tags=["prediction"],
+)
+def explain(
+    reading: SensorReading, request: Request, role: Role
+) -> ExplainResponse:
+    """Explique le score d'un releve : importance globale et effet local.
+
+    Le modele est une foret : les contributions sont des variations de
+    probabilite par rapport au releve moyen, pas une decomposition additive
+    exacte ; `residual` mesure ce qui manque a la somme.
+    """
+    del role  # technicien ou admin : les deux sont autorises
+    predictor = _predictor(request)
+    features = predictor.bundle.get("features", FEATURES)
+    reference = predictor.bundle.get("reference", {}).get("mean", {})
+    ligne = reading_to_frame(reading)
+    detail = contributions_locales(predictor.probabilites, features, ligne, reference)
+    resultat = predictor.predict(reading)
+    # Meme probabilite que /predict : on reprend la valeur arrondie de predict.
+    detail["failure_probability"] = resultat["failure_probability"]
+    return ExplainResponse(
+        **detail,
+        threshold=resultat["threshold"],
+        alert=bool(resultat["prediction"]),
+        alert_level=resultat["alert_level"],
+        model_version=resultat["model_version"],
+        global_importance=importance_globale(predictor.model, features),
+    )
 
 
 @app.get("/model", response_model=ModelInfoResponse, tags=["supervision"])

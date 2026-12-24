@@ -124,8 +124,13 @@ acquis venant se brancher sur le fil rouge « prédire puis aider à décider »
    probabilités (seuil re-sélectionné après calibration), stockage DVC distant
    (`dvc push`/`pull`/`status -c`) et rejeu `dvc repro` en CI, clés par
    utilisateur (`PREDIMAINT_API_KEYS`) et rate limiting (429 + `Retry-After`).
+7. **Mesurer, expliquer, livrer (TP10).** Coût des erreurs (10 000 DH par panne
+   ratée, 1 500 DH par fausse alerte), seuil 0,27 conservé et justifié par ADR
+   (`evaluation.py`, ADR 009), explication globale et locale (`POST /explain`,
+   `explain.py`), fiche du modèle (`docs/model_card.md`), tests de comportement,
+   version 1.0.0 et tag `v1.0`.
 
-Tout a été versionné sur Git (`main`), vérifié par `ruff` et **171 tests pytest
+Tout a été versionné sur Git (`main`), vérifié par `ruff` et **206 tests pytest
 hors ligne**, et validé par la CI GitHub Actions.
 
 ---
@@ -262,6 +267,17 @@ Points importants :
   OSF). Il sert uniquement à orienter l'assistant vers la bonne fiche.
 - **Facteurs contributifs** : approximation lisible (importance globale × écart
   standardisé), pas SHAP.
+- **Explication (TP10)** : `POST /explain` renvoie la même probabilité que
+  `/predict`, l'importance globale de la forêt et l'effet local de chaque
+  variable (baisse de probabilité quand on la remet à sa moyenne). Une forêt
+  n'étant pas additive, la réponse annonce `additive: false` et un `residual` :
+  `base_probability + somme(contributions) + residual = failure_probability`.
+  Pour la machine usée/surchargée (`L`, 300/302 K, 1200 tr/min, 70 N·m,
+  240 min) : 0,8694, alerte `high`, `wear_torque` +0,4017 en tête.
+- **Coût du seuil (TP10)** : `python -m predimaint.evaluation` chiffre les
+  erreurs (10 000 DH / FN, 1 500 DH / FP) ; seuil théorique 0,130, seuil 0,27
+  retenu (115 000 DH sur 2 000 cycles, 10 FN, 10 FP) car le minimum de coût de
+  validation (0,37) casserait le critère rappel 0,85 (ADR 009).
 - **Journalisation** : chaque prédiction alimente la dérive ; si le journal est
   inaccessible, la prédiction est quand même servie.
 
@@ -374,7 +390,7 @@ fort depuis ce matin. »
 | **Pandas / NumPy** | Chargement AI4I, variables dérivées, statistiques | `data.py`, `features.py`, `train.py` |
 | **scikit-learn** | Régression logistique (baseline), RandomForest, validation croisée, métriques | `train.py` |
 | **joblib** | Un seul fichier bundle `models/model.joblib` | `train.py`, `predict.py` |
-| **FastAPI + Pydantic** | API REST, validation stricte (`SensorReading`, `Incident`…), OpenAPI `/docs` | `api.py`, `schemas.py` |
+| **FastAPI + Pydantic** | API REST (`/predict`, `/explain`, `/assistant`, `/incident`, supervision), validation stricte (`SensorReading`, `Incident`…), OpenAPI `/docs` | `api.py`, `schemas.py` |
 | **uvicorn** | Serveur ASGI qui exécute l'API | `Dockerfile`, README |
 | **httpx** | Client Python `PrediMaintClient` (UI et scripts) + appels Ollama | `client.py`, `llm.py`, `rag_index.py` |
 | **Streamlit** | Interface technicien/admin en quatre onglets | `ui/app.py` |
@@ -386,7 +402,7 @@ fort depuis ce matin. »
 | **MLflow** | Traçabilité des runs : paramètres, métriques, baselines, modèle, `data_sha256` | `train.py`, `mlflow.db` (hors Git) |
 | **DVC** | Pipeline reproductible `download` → `train`, `dvc.lock`, `params.yaml`, stockage distant `stockage` (`push`/`pull`) | `dvc.yaml`, `dvc.lock`, `.dvc/config` |
 | **Docker + Compose** | Deux images reproductibles et un déploiement en deux services | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
-| **pytest** | 171 tests hors ligne (réseau, Ollama et CSV réels remplacés par des doubles) | `tests/` |
+| **pytest** | 206 tests hors ligne (réseau, Ollama et CSV réels remplacés par des doubles) | `tests/` |
 | **ruff** | Style et qualité (E, F, I, B, UP) | `pyproject.toml`, CI |
 | **Git / GitHub / Actions** | Versionnement, CI, artefacts Docker, publication ghcr sur tag | `.github/workflows/projet-ci.yml` |
 | **setuptools (`pyproject.toml`)** | Paquet installable, extras `ui`/`dev`, commande `predimaint-predict` | `pyproject.toml` |
@@ -411,7 +427,7 @@ fort depuis ce matin. »
    30 relevés, il vérifie que les températures et couples reçus restent proches
    de ceux de l'entraînement.
 5. **Le soir — Un développeur modifie le code.** Il pousse sur `main` ; la CI
-   rejoue ruff, les 171 tests, le wheel, le hit@3, le pipeline DVC (`repro`,
+   rejoue ruff, les 206 tests, le wheel, le hit@3, le pipeline DVC (`repro`,
    contrôle des métriques, `push`/`pull` distants), construit l'image et lance
    le test de charge. S'il pose un tag `v*`, les images partent vers ghcr.io.
 
@@ -422,7 +438,7 @@ fort depuis ce matin. »
 ```bash
 cd Projet
 ruff check src ui tests scripts
-pytest -q                       # 171 tests, hors ligne, ~40 s
+pytest -q                       # 206 tests, hors ligne, ~40 s
 
 # rejouer la chaîne données -> modèle (nécessite réseau la 1re fois)
 dvc repro

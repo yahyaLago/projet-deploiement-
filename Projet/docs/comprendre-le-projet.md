@@ -48,7 +48,7 @@ flowchart TD
     A["DÉPART — Besoin métier<br/>éviter les pannes et les arrêts non planifiés"] --> B["Relevé de capteurs<br/>(6 mesures) ou CSV AI4I 2020"]
     B --> C["1. Données<br/>download vérifié SHA-256 + DVC + MinIO S3"]
     C --> D["2. Modèle<br/>Random Forest + seuil CV + calibration Platt<br/>→ model.joblib + metrics.json + MLflow"]
-    D --> E["3. API FastAPI<br/>/predict · /assistant · /incident · /stats · /drift"]
+    D --> E["3. API FastAPI<br/>/predict · /explain · /assistant · /incident · /stats · /drift"]
     E --> F["4. Clients<br/>Interface Streamlit · client web · CLI"]
     F --> G["5. Décision humaine<br/>score + alerte + facteurs + procédure sourcée"]
     E --> H["Journal des prédictions<br/>logs/predictions.jsonl"]
@@ -96,7 +96,8 @@ précision). Les critères mesurables du cahier des charges :
 | Gain de F2 vs régression logistique | ≥ +0,25 | **+0,354** (0,853 contre 0,499) |
 | Latence API `/predict` | p95 < 150 ms | **66,8 ms** (100 requêtes) |
 | Disponibilité | 100 % HTTP 200 sur entrées valides | **100 %** |
-| Tests | 100 % verts en CI | **171 tests** verts |
+| Coût des erreurs (TP10) | seuil 0,27 ≤ 115 000 DH sur le test (10 000 DH / FN, 1 500 DH / FP) | **115 000 DH** (10 FN, 10 FP) ; ADR 009 |
+| Tests | 100 % verts en CI | **206 tests** verts |
 | Traçabilité | chaque run dans MLflow | params, métriques, modèle, empreinte données |
 
 **Où voir le résultat.** `reports/metrics.json` pour le dernier entraînement ;
@@ -241,6 +242,7 @@ Principaux points d'entrée :
 |---|---|---|
 | `GET /health` | état du service, `model_loaded` | public |
 | `POST /predict` | probabilité de panne, alerte, facteurs, mode probable | clé technicien ou admin |
+| `POST /explain` | importance globale + effet local de chaque variable (TP10) | clé technicien ou admin |
 | `GET /model` | seuil, métriques, date, calibration | public |
 | `GET /stats` | compteurs de requêtes, latences, codes HTTP | public |
 | `GET /drift` | dérive des entrées reçues | public |
@@ -292,7 +294,7 @@ Principaux points d'entrée :
     {"feature": "tool_wear_min", "value": 0.0, "contribution": 0.318},
     {"feature": "wear_torque", "value": 0.0, "contribution": 0.258}
   ],
-  "model_version": "0.2.0"
+  "model_version": "1.0.0"
 }
 ```
 
@@ -304,6 +306,23 @@ Principaux points d'entrée :
 predimaint-predict M 298.1 308.6 1551 42.8 0
 predimaint-predict M 300.0 311.0 1300 65 230
 ```
+
+- **Explication d'une alerte (TP10)** : `POST /explain` reprend le même corps
+  que `/predict` et renvoie la même probabilité, plus `global_importance`
+  (impureté de la forêt, somme = 1) et `contributions` (effet local : baisse de
+  probabilité si la variable est remise à sa moyenne d'entraînement). Pour la
+  machine usée et surchargée (`L`, 300 K, 302 K, 1200 tr/min, 70 N·m, 240 min) :
+  probabilité **0,8694**, alerte `high` ; premiers effets `wear_torque` +0,4017,
+  `torque_nm` +0,3132, `rotational_speed_rpm` +0,1218, `tool_wear_min` +0,1041,
+  `residual` −0,0624 (`additive: false`, car une forêt n'est pas additive).
+  Le détail est dans `docs/model_card.md` et la route est testée par
+  `tests/test_explain.py` et `tests/test_explain_api.py`.
+- **Coût des erreurs et seuil (TP10)** : `python -m predimaint.evaluation`
+  affiche le tableau des seuils avec 10 000 DH par panne ratée et 1 500 DH par
+  fausse alerte. Le seuil théorique vaut 0,130 ; le seuil retenu reste 0,27
+  (115 000 DH sur 2 000 cycles, 10 FN, 10 FP), car le minimum de coût de
+  validation (0,37) ferait tomber le rappel à 0,845 sous le critère 0,85
+  (`docs/adr/009-seuil-par-le-cout.md`).
 
 ---
 
@@ -466,7 +485,7 @@ automatiquement :
   `predimaint`, la commande `predimaint-predict` et les extras `ui`/`dev` ; la
   CI construit aussi le wheel.
 - **GitHub Actions** (`.github/workflows/projet-ci.yml`) à chaque push/PR :
-  1. `qualite-et-tests` : ruff, 171 tests pytest, `predimaint-predict
+  1. `qualite-et-tests` : ruff, 206 tests pytest, `predimaint-predict
      --version`, wheel, évaluation hit@3 hors ligne ;
   2. `pipeline-dvc` : `dvc repro`, contrôle des métriques (`calibration ==
      platt`, `rappel >= 0,85`, `F2 >= 0,80`), `dvc push`, `dvc status -c`,
@@ -511,7 +530,7 @@ celui qui y pense ; ici chaque modification est vérifiée de la même façon.
 | **Ollama (embeddings + LLM)** | index sémantique et rédaction/incident, 100 % local et optionnel | données qui restent sur le poste, pas de clé cloud | `llm.py`, `rag_index.py`, `docs/fiches/` |
 | **Journal JSONL + `/drift`** | trace les prédictions, détecte les entrées hors distribution | simple, lisible, testable hors ligne | `logs/predictions.jsonl`, `drift.py` |
 | **Docker + Compose** | deux images API/UI reproductibles, healthcheck, volumes | même environnement partout | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
-| **pytest + ruff** | 171 tests hors ligne, style | non-régression rapide | `tests/`, commandes locales |
+| **pytest + ruff** | 206 tests hors ligne, style | non-régression rapide | `tests/`, commandes locales |
 | **GitHub Actions** | rejoue tests, DVC, build, charge à chaque push | garantie partagée par toute l'équipe | onglet Actions, `.github/workflows/projet-ci.yml` |
 
 ---
@@ -593,7 +612,7 @@ python -m http.server 5500 --directory web
 
 | Étape | Action dans Streamlit | Résultat attendu |
 |---|---|---|
-| 1. Connexion | barre latérale : URL `http://localhost:8000`, clé technicien, clé admin (valeurs dans `.env`), bouton « Tester /health » | `status: ok`, `model_loaded: true`, version `0.2.0` |
+| 1. Connexion | barre latérale : URL `http://localhost:8000`, clé technicien, clé admin (valeurs dans `.env`), bouton « Tester /health » | `status: ok`, `model_loaded: true`, version `1.0.0` |
 | 2. Cas normal | onglet Prédiction : `M`, 298.1 K, 308.6 K, 1551 tr/min, 42.8 N·m, 0 min → « Calculer le risque » | probabilité **0,0 %**, seuil 0,27, « Risque faible », pas de panne |
 | 3. Cas risqué | onglet Prédiction : `M`, 300 K, 311 K, 1300 tr/min, 65 N·m, 230 min | probabilité **93,2 %**, « Risque élevé », panne prédite, mode probable **TWF**, graphique des facteurs |
 | 4. Assistant | onglet Prédiction → question « Symptômes et procédure pour le mode TWF ? » → « Chercher dans les fiches » | réponse avec extrait de la fiche TWF et source `twf-usure-outil.md > ...` ; sans Ollama : extrait TF-IDF, `generated: non` |
@@ -608,15 +627,15 @@ python -m http.server 5500 --directory web
 | Ce que tu veux vérifier | Commande / URL | Ce que tu vois |
 |---|---|---|
 | **Interface principale** | `http://localhost:8501` | 4 onglets Streamlit (résultat final métier) |
-| **API interactive** | `http://localhost:8000/docs` | Swagger : essayer `/predict`, `/assistant`, `/health` (en-tête `X-API-Key`) |
+| **API interactive** | `http://localhost:8000/docs` | Swagger : essayer `/predict`, `/explain`, `/assistant`, `/health` (en-tête `X-API-Key`) |
 | **Prédiction sans API** | `predimaint-predict M 298.1 308.6 1551 42.8 0` | score, seuil, niveau, mode probable dans le terminal |
 | **Client web** | `python -m http.server 5500 --directory web` | page HTML de prédiction + assistant |
 | **Métriques du modèle** | `reports/metrics.json` ou `dvc metrics show` | seuil, calibration, F2, rappel, Brier, matrice TP/FP/FN/TN |
 | **Recherche documentaire** | `reports/rag_metrics_tfidf.json`, `reports/rag_metrics_semantique.json` | hit@3, hit@1 des 17 questions |
 | **Runs d'entraînement** | `mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5005` | paramètres, métriques, modèle, empreinte données (http://127.0.0.1:5005) |
 | **Stockage DVC** | console MinIO `http://127.0.0.1:9101` ou `dvc status -c` | bucket `predimaint-dvc`, objets poussés, synchronisation |
-| **CI GitHub Actions** | onglet Actions du dépôt GitHub | ruff + 171 tests, pipeline DVC, build Docker, test de charge |
-| **Qualité locale** | `pytest -q` et `ruff check src ui tests scripts` | 171 tests verts, style propre |
+| **CI GitHub Actions** | onglet Actions du dépôt GitHub | ruff + 206 tests, pipeline DVC, build Docker, test de charge |
+| **Qualité locale** | `pytest -q` et `ruff check src ui tests scripts` | 206 tests verts, style propre |
 
 ---
 
@@ -648,7 +667,8 @@ python -m http.server 5500 --directory web
 |---|---|
 | Cadrage, besoins, critères | `docs/etude-de-conception.md` |
 | Données, téléchargement, synthétique | `scripts/download_data.py`, `src/predimaint/data.py` |
-| Variables, entraînement, calibration | `src/predimaint/features.py`, `train.py`, `calibration.py`, `explain.py`, `predict.py` |
+| Variables, entraînement, calibration | `src/predimaint/features.py`, `train.py`, `calibration.py`, `predict.py` |
+| Explication et coût des erreurs (TP10) | `src/predimaint/explain.py`, `evaluation.py`, `docs/model_card.md`, `docs/adr/009-seuil-par-le-cout.md` |
 | Bundle et métriques | `models/model.joblib` (hors Git), `reports/metrics.json` |
 | API, schémas, sécurité, quota | `src/predimaint/api.py`, `schemas.py`, `security.py`, `ratelimit.py`, `monitoring.py` |
 | Assistant documentaire et incident | `src/predimaint/corpus.py`, `rag.py`, `rag_index.py`, `rag_eval.py`, `llm.py`, `docs/fiches/` |
@@ -673,6 +693,7 @@ python -m http.server 5500 --directory web
    `http://localhost:8501`, montrer un relevé normal puis un relevé risqué
    (93,2 %, alerte élevée, TWF), poser une question à l'assistant et montrer
    les sources ; montrer la différence technicien/admin sur les tarifs.
-5. **La confiance** : 171 tests hors ligne, CI verte (tests, DVC, Docker, charge
-   p95 66,8 ms), supervision `/stats` et dérive `/drift`, limites assumées
-   (pas d'arrêt automatique, pas de TLS, MinIO local).
+5. **La confiance** : 206 tests hors ligne, CI verte (tests, DVC, Docker, charge
+   p95 66,8 ms), supervision `/stats` et dérive `/drift`, explication `/explain`,
+   seuil 0,27 justifié par le coût (ADR 009) et fiche du modèle, limites
+   assumées (pas d'arrêt automatique, pas de TLS, MinIO local).

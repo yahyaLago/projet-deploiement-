@@ -82,6 +82,45 @@ class PredictionResponse(BaseModel):
     model_version: str
 
 
+class ExplainContribution(BaseModel):
+    """Effet local d'une variable sur la probabilite d'un releve (TP10)."""
+
+    feature: str
+    value: float = Field(..., description="Valeur observee de la variable.")
+    contribution: float = Field(
+        ...,
+        description=(
+            "Baisse de probabilite si la variable est remise a sa moyenne "
+            "d'entrainement ; positif = la valeur pousse le risque a la hausse."
+        ),
+    )
+
+
+class ExplainResponse(BaseModel):
+    """Reponse de `/explain` : importance globale et effet local des variables."""
+
+    method: str
+    base_probability: float = Field(..., ge=0, le=1)
+    failure_probability: float = Field(..., ge=0, le=1)
+    additive: bool = Field(
+        ...,
+        description=(
+            "Vrai si base + somme(contributions) retrouve la probabilite "
+            "(modele lineaire)."
+        ),
+    )
+    residual: float = Field(
+        ...,
+        description="Ecart entre la probabilite et base + somme(contributions).",
+    )
+    contributions: list[ExplainContribution]
+    threshold: float = Field(..., ge=0, le=1)
+    alert: bool
+    alert_level: Literal["low", "medium", "high"]
+    model_version: str
+    global_importance: dict[str, float]
+
+
 class HealthResponse(BaseModel):
     """Reponse de `/health` : lisible par une supervision."""
 

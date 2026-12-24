@@ -23,7 +23,7 @@ from pathlib import Path
 
 logger = logging.getLogger("predimaint")
 
-VERSION = "0.2.0"
+VERSION = "1.0.0"
 
 # Racine du projet (le dossier qui contient src/, models/, ui/...).
 # En developpement, le module est dans <projet>/src/predimaint : on remonte de

@@ -114,6 +114,10 @@ class PrediMaintClient:
         """Score de panne d'un releve de capteurs."""
         return self._request("POST", "/predict", json=reading)
 
+    def explain(self, reading: dict) -> dict:
+        """Importance globale et effet local des variables pour un releve (TP10)."""
+        return self._request("POST", "/explain", json=reading)
+
     def assistant(
         self,
         question: str,

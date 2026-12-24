@@ -22,6 +22,10 @@ score, les briques vues pendant les TP :
   transformé par le LLM local en incident structuré et validé par Pydantic ;
 - la **supervision** (`/stats`, journal `logs/predictions.jsonl`) et la
   **détection de dérive** (`/drift`, `python -m predimaint.drift`) ;
+- l'**explication des alertes** (`POST /explain`) : importance globale des
+  variables et effet local de chaque capteur sur un relevé, et le **coût des
+  erreurs** (`python -m predimaint.evaluation`) qui justifie le seuil 0,27
+  (ADR 009 et fiche du modèle, TP10) ;
 - un **client Python** (`predimaint.client.PrediMaintClient`, httpx) partagé par
   l'interface Streamlit et les scripts, qui centralise l'URL, les clés, les
   délais et les erreurs HTTP ;
@@ -32,8 +36,10 @@ Liens utiles :
 - Guide de compréhension (flow de bout en bout, rôle des technologies, où voir le résultat) : [`docs/comprendre-le-projet.md`](docs/comprendre-le-projet.md)
 - Étude de conception : [`docs/etude-de-conception.md`](docs/etude-de-conception.md)
 - Histoire et workflow complet (but, construction, technologies) : [`docs/histoire-workflow.md`](docs/histoire-workflow.md)
-- Intégration des acquis TP1 à TP9 : [`docs/integration-des-tp.md`](docs/integration-des-tp.md)
+- Intégration des acquis TP1 à TP10 : [`docs/integration-des-tp.md`](docs/integration-des-tp.md)
+- Fiche du modèle (ce qu'il sait faire, ce qu'il ne sait pas faire, coûts et seuil) : [`docs/model_card.md`](docs/model_card.md)
 - Décision d'architecture : [`docs/adr/001-assistant-hybride-roles-et-supervision.md`](docs/adr/001-assistant-hybride-roles-et-supervision.md)
+- Seuil justifié par le coût des erreurs (TP10) : [`docs/adr/009-seuil-par-le-cout.md`](docs/adr/009-seuil-par-le-cout.md)
 - Jeu de données : AI4I 2020 (UCI, CC BY 4.0), 10 000 cycles, ~3,4 % de pannes
 - Cible : `Machine failure` (0/1), métrique principale **F2** + **rappel**
 - Groupe : Mazine CHATER, Yahya BAID, Wenn BOUKA, Ahmed RAOUI
@@ -48,7 +54,7 @@ Liens utiles :
 | Stockage DVC distant (`dvc push`/`pull`, CI `pipeline-dvc`) | fait |
 | Entraînement Random Forest, baselines, seuil par validation croisée, calibration Platt/isotone | fait |
 | Métriques (F2, rappel, précision, PR-AUC, Brier, fausses alertes) et MLflow | fait |
-| API FastAPI `/predict`, `/health`, `/model`, `/assistant`, `/assistant/reindex`, `/incident`, `/stats`, `/drift`, `/dataset/summary` | faite |
+| API FastAPI `/predict`, `/explain`, `/health`, `/model`, `/assistant`, `/assistant/reindex`, `/incident`, `/stats`, `/drift`, `/dataset/summary` | faite |
 | Validation Pydantic des plages physiques et du formulaire `Incident` | faite |
 | Rôles technicien / admin (`PREDIMAINT_API_KEY`, `PREDIMAINT_ADMIN_KEY`), clés par utilisateur (`PREDIMAINT_API_KEYS`), 401 / 403 | faits |
 | Rate limiting par utilisateur (429 + `Retry-After`, `PREDIMAINT_RATE_LIMIT`) | fait |
@@ -62,7 +68,8 @@ Liens utiles :
 | Paquet installable (`pyproject.toml`, extras `ui`/`dev`, wheel construit en CI) | fait |
 | Empreinte SHA-256 des données dans le bundle et dans MLflow (TP5) | faite |
 | Client web statique `web/index.html` (CORS) | fait |
-| Tests pytest (171 tests, hors ligne) | faits |
+| Explication des alertes (`POST /explain`), coût des erreurs et seuil justifié (ADR 009), fiche du modèle | faits (TP10) |
+| Tests pytest (206 tests, hors ligne) | faits |
 | Test de charge (`scripts/load_test.py`, p95 < 150 ms) | fait et vert |
 | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI) | faits |
 | CI GitHub Actions (ruff + pytest + wheel + hit@3 + DVC repro/distante + build Docker + test de charge) | faite |
@@ -105,17 +112,20 @@ Projet/
 │   ├── etude-de-conception.md    # le livrable demandé
 │   ├── comprendre-le-projet.md   # guide simple : flow, technologies, où voir le résultat
 │   ├── histoire-workflow.md      # but, histoire, workflow et rôle des technologies
-│   ├── integration-des-tp.md     # correspondance TP1-TP9 -> briques du projet
+│   ├── integration-des-tp.md     # correspondance TP1-TP10 -> briques du projet
+│   ├── model_card.md             # fiche du modèle : performances, seuil, limites (TP10)
 │   ├── adr/001-...md             # décision : assistant hybride, rôles, supervision
+│   ├── adr/009-seuil-par-le-cout.md  # seuil 0,27 justifié par le coût des erreurs (TP10)
 │   └── fiches/                   # 6 fiches de maintenance (dont 1 réservée admin)
 ├── src/predimaint/
-│   ├── config.py                 # environnement, chemins, version 0.2.0
+│   ├── config.py                 # environnement, chemins, version 1.0.0
 │   ├── schemas.py                # contrat Pydantic (entrée/sortie, Incident, Drift…)
 │   ├── features.py               # variables dérivées, ordre figé
 │   ├── data.py                   # AI4I + générateur synthétique
 │   ├── train.py                  # entraînement, baselines, seuil, MLflow
 │   ├── calibration.py            # calibration Platt / isotone des probabilités
-│   ├── explain.py                # facteurs contributifs (heuristique)
+│   ├── evaluation.py             # coût des erreurs, seuil théorique et seuil le moins cher (TP10)
+│   ├── explain.py                # importance globale, effet local (TP10) et facteurs (heuristique)
 │   ├── predict.py                # chargement du bundle, prédiction, mode probable
 │   ├── security.py               # clés par utilisateur, rôles (401, 403, 429)
 │   ├── ratelimit.py              # quota de requêtes par utilisateur (fenêtre 60 s)
@@ -142,7 +152,7 @@ Projet/
 ├── dvc.yaml, dvc.lock            # pipeline DVC
 ├── .dvc/config                   # stockage distant DVC (S3 MinIO local)
 ├── params.yaml                   # paramètres d'entraînement (DVC, calibration)
-├── tests/                        # pytest (171 tests, hors ligne)
+├── tests/                        # pytest (206 tests, hors ligne)
 ├── Dockerfile                    # image de l'API (fiches incluses, paquet installé)
 ├── Dockerfile.ui                 # image de l'interface (Streamlit + client, sans scikit-learn)
 ├── docker-compose.yml            # API + UI
@@ -226,7 +236,7 @@ Réponse (modèle réel calibré Platt, seuil 0,27) :
     {"feature": "wear_torque", "value": 0.0, "contribution": 0.258},
     {"feature": "power_w", "value": 6951.591, "contribution": 0.161}
   ],
-  "model_version": "0.2.0"
+  "model_version": "1.0.0"
 }
 ```
 
@@ -234,6 +244,75 @@ Réponse (modèle réel calibré Platt, seuil 0,27) :
 (TWF, HDF, PWF, OSF ou `null`), pas une sortie du modèle : elle sert à
 orienter l'assistant documentaire. Chaque prédiction est aussi écrite dans
 `logs/predictions.jsonl` (sans clé ni donnée personnelle) pour la dérive.
+
+### Expliquer une alerte (TP10)
+
+```bash
+curl -X POST http://localhost:8000/explain ^
+  -H "Content-Type: application/json" ^
+  -H "X-API-Key: changez-moi" ^
+  -d "{\"product_type\":\"L\",\"air_temperature_k\":300.0,\"process_temperature_k\":302.0,\"rotational_speed_rpm\":1200,\"torque_nm\":70.0,\"tool_wear_min\":240}"
+```
+
+Réponse réelle pour une machine usée et surchargée (modèle réel, seuil 0,27) :
+
+```json
+{
+  "method": "effet_de_retrait_valeur_moyenne",
+  "base_probability": 0.0,
+  "failure_probability": 0.8694,
+  "additive": false,
+  "residual": -0.0624,
+  "contributions": [
+    {"feature": "wear_torque", "value": 16800.0, "contribution": 0.4017},
+    {"feature": "torque_nm", "value": 70.0, "contribution": 0.3132},
+    {"feature": "rotational_speed_rpm", "value": 1200.0, "contribution": 0.1218},
+    {"feature": "tool_wear_min", "value": 240.0, "contribution": 0.1041},
+    {"feature": "power_w", "value": 8796.459, "contribution": 0.096},
+    "...": "10 variables au total"
+  ],
+  "threshold": 0.27,
+  "alert": true,
+  "alert_level": "high",
+  "model_version": "1.0.0",
+  "global_importance": {
+    "rotational_speed_rpm": 0.2005, "torque_nm": 0.1911, "power_w": 0.185,
+    "tool_wear_min": 0.1342, "wear_torque": 0.1208, "temp_diff_k": 0.0889,
+    "air_temperature_k": 0.0467, "process_temperature_k": 0.0256,
+    "type_M": 0.0055, "type_H": 0.0018
+  }
+}
+```
+
+- **Importance globale** : impureté de la forêt (somme = 1), dans l'ordre des
+  variables du modèle ; c'est une importance *du modèle*, pas une cause
+  physique.
+- **Effet local** : pour chaque variable, on mesure la baisse de probabilité
+  quand on la remet à sa moyenne d'entraînement (`p(relevé) − p(relevé
+  modifié)`). Positif = la valeur observée pousse le risque à la hausse.
+- Comme c'est une forêt, la somme des effets n'est pas exacte :
+  `base_probability + somme(contributions) + residual = failure_probability`,
+  et `additive` vaut `false`. Le champ est annoncé pour ne pas présenter une
+  somme fausse comme exacte.
+- Le client Python expose `explain(reading)` pour appeler cette route.
+
+### Coût des erreurs et seuil (TP10)
+
+```bash
+python -m predimaint.evaluation                       # sur l'AI4I et le modèle local
+python -m predimaint.evaluation --cout-panne 10000 --cout-alerte 1500
+```
+
+Coûts retenus par l'atelier : **10 000 DH** par panne ratée (FN), **1 500 DH**
+par fausse alerte (FP). Le seuil théorique vaut
+`1 500 / (1 500 + 10 000) = 0,130` ; sur le jeu de test (2 000 cycles, 68
+pannes), le seuil 0,27 retenu coûte **115 000 DH** (10 FN, 10 FP), contre
+110 500 DH au seuil 0,31 observé sur le test (4 500 DH d'écart, soit 3,9 %),
+mais 0,31 est choisi sur le test et serait un surajustement. Sur validation,
+le seuil le moins cher (0,37) ferait tomber le rappel à 0,845, sous le critère
+0,85 : le seuil 0,27 est donc conservé. Le raisonnement complet est dans
+l'[ADR 009](docs/adr/009-seuil-par-le-cout.md) et les chiffres dans la
+[fiche du modèle](docs/model_card.md).
 
 ### Assistant documentaire
 
@@ -347,12 +426,14 @@ python -m predimaint.rag_eval --semantique -k 3 --out reports/rag_metrics_semant
 python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
 ```
 
-Les 171 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
+Les 206 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
 ils entraînent une petite forêt sur le jeu synthétique (fixture de session) et
 remplacent le LLM, les embeddings et le client HTTP par des doubles hors ligne.
 Ils couvrent l'entraînement, les schémas, l'API (401/403/422/429/503/502), le
 CORS, les rôles et clés par utilisateur, le rate limiting, la calibration
-(Platt/isotone, bundles anciens), la fiche admin, le filtre d'injection, le
+(Platt/isotone, bundles anciens), le coût des erreurs et le seuil par le coût,
+l'explication globale et locale (`/explain`), les tests de comportement du
+modèle et la fiche du modèle, la fiche admin, le filtre d'injection, le
 refus sous seuil, les citations inventées, l'index sémantique (150/30,
 préfixe, rôle), l'extraction d'incident, les compteurs, la dérive, le client
 Python (en-têtes, erreurs, transport simulé), la commande `predimaint-predict`,
@@ -368,7 +449,7 @@ déclenche en plus la publication des images API et UI sur `ghcr.io`.
 ### Suivi MLflow (TP5)
 
 Le journal MLflow est actif par défaut : `python -m predimaint.train` (ou
-`scripts/train.py`) crée un run `rf-0.2.0` avec les paramètres (dont
+`scripts/train.py`) crée un run `rf-1.0.0` avec les paramètres (dont
 `data_sha256`, l'empreinte SHA-256 du tableau d'entraînement), les métriques
 de test et des baselines, et le modèle sérialisé ; `--no-mlflow` le désactive.
 Pour relire les runs : `mlflow ui --backend-store-uri sqlite:///mlflow.db`. Le modèle journalisé se recharge avec
@@ -452,8 +533,15 @@ l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
 - **Un seul artefact** `models/model.joblib` : modèle, seuil, variables,
   métriques et statistiques de référence (moyenne/écart-type pour la dérive)
   dans le même fichier.
-- **Facteurs contributifs heuristiques** : importance globale × écart
-  standardisé, pas SHAP. C'est documenté comme une approximation.
+- **Facteurs contributifs heuristiques** : dans `/predict`, `top_factors` reste
+  une approximation (importance × écart standardisé), documentée comme telle ;
+  pour une explication sérieuse, `/explain` fournit l'importance globale de la
+  forêt et l'effet local par retrait à la moyenne (`residual` annoncé, car la
+  forêt n'est pas additive).
+- **Seuil 0,27 justifié par le coût** (TP10) : 10 000 DH par panne ratée,
+  1 500 DH par fausse alerte ; seuil théorique 0,130, minimum de coût de
+  validation 0,37 mais rappel 0,845 < 0,85. Le seuil 0,27 garde le critère
+  rappel 0,85 sur le test et coûte 115 000 DH pour 2 000 cycles (ADR 009).
 - **`n_jobs=1` au service** : la forêt est entraînée en parallèle, mais le
   scoring d'une ligne est plus rapide sans pool de threads (latence divisée
   environ par deux).
@@ -492,3 +580,6 @@ l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
 - [x] Calibrer les probabilités (Platt / isotone) pour afficher un vrai risque
 - [x] Configurer un stockage DVC distant (S3 MinIO local) et rejouer `dvc repro` en CI
 - [x] Ajouter un rate limiting et des clés par utilisateur (au-delà du rôle)
+- [x] TP10 : expliquer les alertes (`POST /explain`), mesurer par le coût
+      (ADR 009, seuil 0,27 confirmé), fiche du modèle, tests de comportement
+      et version 1.0.0
