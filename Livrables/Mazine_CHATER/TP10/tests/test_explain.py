@@ -22,8 +22,10 @@ def modele(trained_model):
 
 def test_importance_globale_respecte_l_ordre_des_features(modele):
     importance = importance_globale(modele)
-    assert [feature for feature, _ in importance] == FEATURES
-    assert all(isinstance(coef, float) for _, coef in importance)
+    assert isinstance(importance, dict)
+    assert list(importance) == FEATURES
+    assert all(isinstance(coef, float) for coef in importance.values())
+    assert set(importance) == set(FEATURES)
 
 
 def test_contributions_base_plus_somme_egale_le_logit(modele):

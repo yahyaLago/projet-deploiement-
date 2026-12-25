@@ -43,10 +43,13 @@ def matrice_confusion(y_vrai, proba, seuil: float) -> dict[str, int]:
     return {"vp": vp, "fp": fp, "fn": fn, "vn": vn}
 
 
-def metriques(y_vrai, proba, seuil: float) -> dict[str, float]:
-    """Rappel, precision et F1 au seuil donne ; 0.0 si le denominateur vaut 0."""
-    cas = matrice_confusion(y_vrai, proba, seuil)
-    vp, fp, fn = cas["vp"], cas["fp"], cas["fn"]
+def metriques(m: dict) -> dict[str, float]:
+    """Rappel, precision et F1 a partir de la matrice de confusion ; 0.0 si division par 0.
+
+    rappel = vp / (vp + fn) ; precision = vp / (vp + fp) ;
+    F1 = 2 x rappel x precision / (rappel + precision) ; arrondi a 3 chiffres.
+    """
+    vp, fp, fn = m["vp"], m["fp"], m["fn"]
     rappel = vp / (vp + fn) if (vp + fn) else 0.0
     precision = vp / (vp + fp) if (vp + fp) else 0.0
     f1 = 2 * precision * rappel / (precision + rappel) if (precision + rappel) else 0.0
@@ -58,15 +61,12 @@ def metriques(y_vrai, proba, seuil: float) -> dict[str, float]:
 
 
 def cout(
-    y_vrai,
-    proba,
-    seuil: float,
+    m: dict,
     cout_panne: float = COUT_PANNE,
     cout_alerte: float = COUT_ALERTE,
 ) -> float:
-    """Cout total des erreurs au seuil : FN x cout panne + FP x cout fausse alerte."""
-    cas = matrice_confusion(y_vrai, proba, seuil)
-    return cas["fn"] * cout_panne + cas["fp"] * cout_alerte
+    """Cout total des erreurs : FN x cout panne + FP x cout fausse alerte."""
+    return m["fn"] * cout_panne + m["fp"] * cout_alerte
 
 
 def seuil_theorique(
@@ -79,27 +79,41 @@ def seuil_theorique(
     return round(cout_alerte / (cout_alerte + cout_panne), 3)
 
 
-def meilleur_seuil(
+def balayer(
     y_vrai,
     proba,
     cout_panne: float = COUT_PANNE,
     cout_alerte: float = COUT_ALERTE,
     seuils=SEUILS,
-) -> float:
-    """Seuil le moins cher ; a cout egal, on garde le seuil le plus haut.
+) -> list[dict]:
+    """Une ligne par seuil : matrice, rappel, precision, F1 et cout total.
 
-    Le seuil le plus haut a cout egal evite d'alerter pour rien sur des
-    probabilites tres basses quand le cout ne change pas.
+    Les lignes produites sont celles attendues par `meilleur_seuil` et par
+    l'affichage de la commande `python -m maintai.evaluation`.
     """
-    lignes = [
-        (
-            cout(y_vrai, proba, seuil, cout_panne, cout_alerte),
-            -seuil,
-            seuil,
+    lignes = []
+    for seuil in seuils:
+        m = matrice_confusion(y_vrai, proba, seuil)
+        met = metriques(m)
+        lignes.append(
+            {
+                "seuil": seuil,
+                "vp": m["vp"],
+                "fp": m["fp"],
+                "fn": m["fn"],
+                "vn": m["vn"],
+                "rappel": met["rappel"],
+                "precision": met["precision"],
+                "f1": met["f1"],
+                "cout": cout(m, cout_panne, cout_alerte),
+            }
         )
-        for seuil in seuils
-    ]
-    return float(min(lignes, key=lambda ligne: (ligne[0], ligne[1]))[2])
+    return lignes
+
+
+def meilleur_seuil(lignes: list[dict]) -> dict:
+    """Ligne du seuil le moins cher ; a cout egal, garde le seuil le plus haut."""
+    return min(lignes, key=lambda ligne: (ligne["cout"], -ligne["seuil"]))
 
 
 def tableau_seuils(
@@ -108,20 +122,8 @@ def tableau_seuils(
     cout_panne: float = COUT_PANNE,
     cout_alerte: float = COUT_ALERTE,
 ) -> list[dict]:
-    """Une ligne par seuil : rappel, precision, F1 et cout total."""
-    lignes = []
-    for seuil in SEUILS:
-        m = metriques(y_vrai, proba, seuil)
-        lignes.append(
-            {
-                "seuil": seuil,
-                "rappel": m["rappel"],
-                "precision": m["precision"],
-                "f1": m["f1"],
-                "cout": cout(y_vrai, proba, seuil, cout_panne, cout_alerte),
-            }
-        )
-    return lignes
+    """Alias historique de `balayer` (meme resultat, memes lignes)."""
+    return balayer(y_vrai, proba, cout_panne, cout_alerte)
 
 
 def main() -> None:
@@ -136,18 +138,20 @@ def main() -> None:
     model = joblib.load(settings.model_path)
     proba = model.predict_proba(X_test[FEATURES])[:, 1]
 
-    print("seuil  rappel  precision  f1     cout (DH)")
-    for ligne in tableau_seuils(y_test, proba):
+    print("seuil  VP   FP   FN   VN    rappel  precision  F1     cout (DH)")
+    for ligne in balayer(y_test, proba):
         print(
-            f"{ligne['seuil']:.2f}   {ligne['rappel']:.3f}   {ligne['precision']:.3f}      "
+            f"{ligne['seuil']:.2f}   {ligne['vp']:>3}  {ligne['fp']:>3}  {ligne['fn']:>3}  "
+            f"{ligne['vn']:>3}   {ligne['rappel']:.3f}   {ligne['precision']:.3f}      "
             f"{ligne['f1']:.3f}  {ligne['cout']:>9.0f}"
         )
-    meilleur = meilleur_seuil(y_test, proba)
-    print(f"\nSeuil theorique (cout)  : {seuil_theorique():.3f}")
-    print(f"Seuil le moins cher     : {meilleur:.2f} ({cout(y_test, proba, meilleur):.0f} DH)")
-    f1_max = max(tableau_seuils(y_test, proba), key=lambda ligne: ligne["f1"])
-    print(f"Seuil du meilleur F1    : {f1_max['seuil']:.2f} ({f1_max['cout']:.0f} DH)")
-    print(f"Seuil 0,30 (ancien)     : {cout(y_test, proba, 0.30):.0f} DH")
+    meilleur = meilleur_seuil(balayer(y_test, proba))
+    print(f"\nSeuil theorique : {seuil_theorique():.3f}")
+    print(f"Seuil mesure le moins cher : {meilleur['seuil']:.2f} ({meilleur['cout']:.0f} DH)")
+    f1_max = max(balayer(y_test, proba), key=lambda ligne: ligne["f1"])
+    print(f"Seuil du meilleur F1 : {f1_max['seuil']:.2f} ({f1_max['cout']:.0f} DH)")
+    cout_030 = cout(matrice_confusion(y_test, proba, 0.30))
+    print(f"Seuil 0,30 (ancien)  : {cout_030:.0f} DH")
 
 
 if __name__ == "__main__":

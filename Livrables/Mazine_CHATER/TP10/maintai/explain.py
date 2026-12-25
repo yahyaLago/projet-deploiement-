@@ -4,7 +4,8 @@ Pour une regression logistique sur des variables standardisees, le logit est
 une somme exacte :
     base + somme(coefficient x valeur standardisee) = logit = ln(p / (1 - p)).
 
-- `importance_globale` lit les coefficients du modele, dans l'ordre de FEATURES.
+- `importance_globale` renvoie les coefficients du modele dans l'ordre de
+  FEATURES (un dictionnaire feature -> coefficient arrondi a 3 chiffres).
 - `contributions` donne la decomposition locale d'un releve, triee par
   contribution absolue decroissante.
 
@@ -23,19 +24,23 @@ import pandas as pd
 from maintai.config import FEATURES, get_settings
 
 
-def importance_globale(model) -> list[tuple[str, float]]:
+def importance_globale(model) -> dict[str, float]:
     """Coefficient de chaque variable, dans l'ordre du contrat d'entree FEATURES."""
     coefficients = model.named_steps["clf"].coef_[0]
-    return [(feature, round(float(coef), 3)) for feature, coef in zip(FEATURES, coefficients, strict=True)]
+    return {
+        feature: round(float(coef), 3)
+        for feature, coef in zip(FEATURES, coefficients, strict=True)
+    }
 
 
-def contributions(model, reading: dict) -> dict:
+def contributions(model, releve: dict) -> dict:
     """Decomposition exacte du logit pour un releve (regression logistique).
 
     Le releve est remis dans l'ordre FEATURES avant standardisation, pour que
-    l'ordre des champs du JSON n'ait aucune importance.
+    l'ordre des champs du JSON n'ait aucune importance. Une contribution vaut
+    coefficient x valeur standardisee ; la base est l'intercept du modele.
     """
-    ligne = pd.DataFrame([reading])[FEATURES]
+    ligne = pd.DataFrame([releve])[FEATURES]
     standardisee = model.named_steps["scale"].transform(ligne)[0]
     coefficients = model.named_steps["clf"].coef_[0]
     base = float(model.named_steps["clf"].intercept_[0])
@@ -46,7 +51,7 @@ def contributions(model, reading: dict) -> dict:
         detail.append(
             {
                 "feature": feature,
-                "valeur": round(float(reading[feature]), 3),
+                "valeur": round(float(releve[feature]), 3),
                 "standardisee": round(float(valeur_std), 3),
                 "contribution": round(contribution, 3),
             }
@@ -73,7 +78,7 @@ def main() -> None:
     model = joblib.load(settings.model_path)
     print("Importance globale (coefficients standardises, |valeur| decroissante) :")
     for feature, coefficient in sorted(
-        importance_globale(model), key=lambda item: abs(item[1]), reverse=True
+        importance_globale(model).items(), key=lambda item: abs(item[1]), reverse=True
     ):
         print(f"  {feature:<18} {coefficient:+.3f}")
 

@@ -3,7 +3,7 @@ import pytest
 
 from maintai.config import get_settings
 from maintai.data import load_data, split
-from maintai.evaluation import metriques
+from maintai.evaluation import matrice_confusion, metriques
 from maintai.predict import Predictor
 
 NORMAL = {
@@ -60,5 +60,5 @@ def test_qualite_minimale_au_seuil_choisi(trained_model):
     _, X_test, _, y_test = split(df)
     predictor = Predictor.load(settings)
     proba = predictor.model.predict_proba(X_test[predictor.features])[:, 1]
-    m = metriques(y_test, proba, settings.threshold)
+    m = metriques(matrice_confusion(y_test, proba, settings.threshold))
     assert m["rappel"] >= 0.85

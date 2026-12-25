@@ -40,6 +40,7 @@ Liens utiles :
 - Fiche du modèle (ce qu'il sait faire, ce qu'il ne sait pas faire, coûts et seuil) : [`docs/model_card.md`](docs/model_card.md)
 - Décision d'architecture : [`docs/adr/001-assistant-hybride-roles-et-supervision.md`](docs/adr/001-assistant-hybride-roles-et-supervision.md)
 - Seuil justifié par le coût des erreurs (TP10) : [`docs/adr/009-seuil-par-le-cout.md`](docs/adr/009-seuil-par-le-cout.md)
+- Préparation de la soutenance (scénario de démo, plan de secours, questions) : [`docs/soutenance.md`](docs/soutenance.md)
 - Jeu de données : AI4I 2020 (UCI, CC BY 4.0), 10 000 cycles, ~3,4 % de pannes
 - Cible : `Machine failure` (0/1), métrique principale **F2** + **rappel**
 - Groupe : Mazine CHATER, Yahya BAID, Wenn BOUKA, Ahmed RAOUI
@@ -530,6 +531,15 @@ l'assistant ; l'interface n'embarque pas scikit-learn. Le compose monte
 reindexation et la dérive survivent aux redémarrages. Ollama tourne sur
 l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
 (optionnel : sans lui, l'API reste en TF-IDF extractif).
+
+**Adresse de démonstration.** Aucun serveur public n'est hébergé pour ce rendu :
+la démonstration tourne sur la machine du groupe avec `docker compose up`, ou
+avec `uvicorn` + `streamlit` (démarrage rapide ci-dessus), aux adresses
+suivantes : API <http://localhost:8000/docs>, UI <http://localhost:8501>,
+client web <http://localhost:5500>. La clé de démonstration est fournie à part
+(dans `.env`, jamais dans le rapport) ; pour une démonstration sur un serveur
+de test, il suffit de cloner le tag `v1.0`, copier `.env.example` en `.env`,
+mettre les clés, lancer `docker compose up` et exposer les ports 8000 et 8501.
 
 ## Choix assumés
 

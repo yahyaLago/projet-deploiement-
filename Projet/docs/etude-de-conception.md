@@ -355,6 +355,22 @@ probabilité **0,8694** (alerte), effets `wear_torque` +0,4017, `torque_nm`
 −0,0624. Ces explications décrivent le modèle, pas la cause physique d'une
 panne.
 
+### 5.6 Coût de calcul et des appels au LLM (TP10)
+
+Tout tourne sur un PC ou un petit serveur, sans service payant :
+
+| Poste | Ce qui est consommé | Coût / mesure |
+|---|---|---|
+| Entraînement (forêt de 60 arbres, variables enrichies) | CPU local, quelques dizaines de secondes | 0 DH d'API ; rejoué par DVC et la CI |
+| Prédiction `/predict` ou `/explain` | CPU local, modèle chargé une fois (`n_jobs=1`) | p95 mesuré **66,8 ms** sur 100 requêtes ; 0 appel externe |
+| Recherche documentaire TF-IDF | CPU local, index en mémoire | 0 appel réseau, 0 DH ; repli toujours disponible |
+| Index sémantique et rédaction / incident (Ollama local) | CPU local, modèles `qwen3-embedding:0.6b` et `qwen2.5:1.5b` | 0 DH d'API ; mesuré **6,0 à 6,2 s** par réponse rédigée et **8,7 s** par extraction d'incident ; optionnel, coupé par `PREDIMAINT_LLM_ENABLED=0` |
+| Appel à un LLM externe | non retenu | aurait un coût par token, dépendu du réseau et fait sortir les données de l'atelier |
+
+Le seul coût monétaire du projet est donc le temps machine et l'électricité ;
+le coût métier qui guide le seuil reste celui des erreurs (10 000 DH par panne
+ratée, 1 500 DH par fausse alerte, section 5.5).
+
 ---
 
 ## 6. Cahier des charges technique (et où il est réalisé)
