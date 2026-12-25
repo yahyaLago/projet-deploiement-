@@ -72,7 +72,7 @@ adaptée au sujet, et **ce qui le prouve** (test ou mesure).
   / 1 200 tr/min / 70 N·m / 240 min), `/explain` donne 0,8694 avec
   `wear_torque` +0,4017, `torque_nm` +0,3132, `rotational_speed_rpm` +0,1218,
   `tool_wear_min` +0,1041, `residual` −0,0624 (`additive=false`).
-- Suite de tests : **206 passed** (dont 35 nouveaux tests TP10), sans réseau,
+- Suite de tests : **206 passed** (dont 33 nouveaux tests TP10 : 8 coût/seuil, 8 explication, 7 API `/explain`, 4 comportement, 6 fiche modèle), sans réseau,
   sans Ollama, sans le vrai CSV ; `ruff check src ui tests scripts` : aucun
   avertissement.
 - Paquet : wheel `predimaint-1.0.0-py3-none-any.whl` construit avec
@@ -101,15 +101,19 @@ adaptée au sujet, et **ce qui le prouve** (test ou mesure).
 - L'index sémantique n'est pas versionné dans Git (`index/` est ignoré) : il
   se reconstruit avec `python -m predimaint.rag_index` ou le bouton admin, et
   la CI valide la recherche TF-IDF qui ne dépend de rien.
-- **Publication ghcr (TP7)** : le job `publier-image` est en place et ne
-  s'exécute que sur un tag `v*`. Les tags `v1.0.0` (TP10) et `v1.0` (projet)
-  sont poussés ; sur leurs runs, les tests, le pipeline DVC, le build Docker et
-  le test de charge sont verts, mais l'étape de publication échoue en
-  `permission_denied: write_package` pour `maintai` comme pour `predimaint` :
-  le compte GitHub n'a pas les droits d'écriture sur ces packages. Les images
-  sont construites mais pas publiées ; il faut corriger le réglage du package
-  (ou se connecter avec un jeton qui a `write:packages`) puis relancer le job
-  sur le tag.
+- **Publication ghcr (TP7)** : le job `publier-image` ne s'exécute que sur un
+  tag `v*`. Les tags `v1.0` (projet) et `v1.0.0` (TP10) sont poussés : le run
+  `Projet - CI` du tag `v1.0` est vert (tests, DVC, build, charge et
+  publication) ; celui du tag `v1.0.0`, lancé simultanément sur le même commit,
+  a échoué une première fois à la publication (conflit de création des
+  packages) avant de passer au vert après relance du tag. Les images sont donc
+  publiées : `ghcr.io/yahyaLago/predimaint:v1.0`, `ghcr.io/yahyaLago/predimaint:v1.0.0`,
+  `ghcr.io/yahyaLago/predimaint-ui:v1.0` et `ghcr.io/yahyaLago/predimaint-ui:v1.0.0`.
+  Pour MaintAI (TP10), le package `ghcr.io/yahyaLago/maintai` existe déjà
+  (`v0.5.0`, `v0.5.1`, poussés depuis un autre dépôt) et le `GITHUB_TOKEN` de
+  ce dépôt y est refusé en `permission_denied: write_package` : l'image est
+  construite et testée par la CI, mais pas publiée tant que le package n'est
+  pas rattaché au dépôt ou qu'un jeton `write:packages` n'est pas utilisé.
 - **TP8, exercice « deux PC »** : non réalisé ici (un seul poste disponible).
   La mesure a été faite sur un PC avec Ollama local ; le protocole de mesure
   distante est décrit dans le compte rendu, et l'API accepte `PREDIMAINT_LLM_URL`

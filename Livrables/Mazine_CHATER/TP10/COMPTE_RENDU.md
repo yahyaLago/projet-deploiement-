@@ -299,9 +299,13 @@ nouveau. Tag `v1.0.0` poussé : la CI construit l'image et tente de publier
 `ghcr.io/<compte>/maintai:v1.0.0`. Résultat observé sur le run du tag
 `v1.0.0` : tous les jobs de tests et de build sont **verts** (dont `tp10`,
 `test`, `tp8`, `tp9`, `tp9-yahya`, `tp9-wenn`), seul le job `image` échoue à
-l'étape de publication avec `permission_denied: write_package` : le compte
-GitHub n'a pas les droits d'écriture sur le package `maintai`. L'image est
-donc construite mais pas publiée tant que ce réglage GitHub n'est pas corrigé.
+l'étape de publication avec `permission_denied: write_package`. Le package
+`ghcr.io/yahyaLago/maintai` existe déjà avec les tags `v0.5.0` et `v0.5.1`
+(poussés depuis un autre dépôt) : le `GITHUB_TOKEN` de ce dépôt-ci n'a pas le
+droit d'y écrire. L'image est donc construite et testée par la CI, mais pas
+publiée en `v1.0.0` tant que le package `maintai` n'est pas rattaché à ce
+dépôt (ou qu'un jeton avec `write:packages` n'est pas utilisé dans le
+workflow).
 
 ### Classement des fichiers de `tests/` par niveau
 
@@ -332,8 +336,12 @@ donc construite mais pas publiée tant que ce réglage GitHub n'est pas corrigé
   reste valable pour le dépôt `TP/TP10` du starter.
 - Runs GitHub Actions du 24/12/2026 : branche `main` (commit `64db4de`) →
   runs `51601338571` (`ci`) et `51601338663` (`Projet - CI`) **verts** ; tag
-  `v1.0.0` → run `51601953086` : job `tp10` **vert**, seul le job `image`
-  (publication ghcr) échoue en `permission_denied: write_package`.
+  `v1.0.0` → run `51601953086`, puis `51603085136` après relance du tag :
+  job `tp10` **vert** aux deux runs, seul le job `image` (publication ghcr)
+  échoue en `permission_denied: write_package` (package `maintai` déjà créé
+  par un autre dépôt). Côté projet, le tag `v1.0` publie `predimaint` et
+  `predimaint-ui` ; le run `Projet - CI` du tag `v1.0.0` est également vert
+  après relance (`51603085054`).
 
 ### Ticket de sortie (séance 12)
 

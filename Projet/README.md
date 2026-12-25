@@ -73,7 +73,7 @@ Liens utiles :
 | Test de charge (`scripts/load_test.py`, p95 < 150 ms) | fait et vert |
 | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI) | faits |
 | CI GitHub Actions (ruff + pytest + wheel + hit@3 + DVC repro/distante + build Docker + test de charge) | faite |
-| Publication des images sur ghcr.io sur tag `v*` (TP7) | job prêt : images construites ; publication refusée par GitHub (`permission_denied: write_package`) sur les tags `v1.0`/`v1.0.0`, réglage du package à corriger |
+| Publication des images sur ghcr.io sur tag `v*` (TP7) | faite : `predimaint` et `predimaint-ui` publiées en `v1.0` et `v1.0.0` (run `Projet - CI` du tag `v1.0.0` vert après relance) |
 
 **Résultat mesuré** (AI4I, 8 000 cycles d'entraînement / 2 000 de test,
 calibration Platt, seuil 0,27) : rappel **0,853**, F2 **0,853**, précision
@@ -445,11 +445,18 @@ la déclaration du paquet et l'empreinte SHA-256 des données. La CI
 la construction de l'image Docker avec un contrôle `/health`, puis le test de
 charge sur un petit modèle synthétique (`PREDIMAINT_RATE_LIMIT=0`). Un tag `v*`
 déclenche en plus la publication des images API et UI sur `ghcr.io`. Les tags
-`v1.0.0` (TP10) et `v1.0` (projet) sont poussés sur `main` : sur ces runs, tous
-les jobs (tests 206, DVC, build Docker, test de charge) sont verts ; seul le
-job de publication ghcr échoue avec `permission_denied: write_package` (le
-compte GitHub n'a pas le droit d'écrire le package), donc les images sont
-construites mais pas publiées tant que le réglage du package n'est pas corrigé.
+`v1.0` (projet) et `v1.0.0` (TP10) sont poussés : le run `Projet - CI` du tag
+`v1.0` est vert du premier coup ; celui du tag `v1.0.0`, lancé en même temps
+que `v1.0` sur le même commit, a échoué une première fois à la publication
+(conflit de création des packages), puis est passé au vert après relance du
+tag. Les images sont donc publiées : `ghcr.io/yahyaLago/predimaint:v1.0`,
+`ghcr.io/yahyaLago/predimaint:v1.0.0`, `ghcr.io/yahyaLago/predimaint-ui:v1.0`
+et `ghcr.io/yahyaLago/predimaint-ui:v1.0.0`. Pour MaintAI (TP10), le package
+`ghcr.io/yahyaLago/maintai` existe déjà avec les tags `v0.5.0` et `v0.5.1`
+(poussés depuis un autre dépôt) et le `GITHUB_TOKEN` de ce dépôt-ci y est
+refusé avec `permission_denied: write_package` : l'image MaintAI est
+construite et testée par la CI mais pas publiée tant que ce package n'est pas
+rattaché au dépôt (ou qu'un jeton `write:packages` n'est pas utilisé).
 
 ### Suivi MLflow (TP5)
 

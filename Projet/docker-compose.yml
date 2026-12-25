@@ -8,7 +8,7 @@
 services:
   api:
     build: .
-    image: predimaint:0.2.0
+    image: predimaint:1.0.0
     restart: unless-stopped
     ports:
       - "8000:8000"
@@ -41,7 +41,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.ui
-    image: predimaint-ui:0.2.0
+    image: predimaint-ui:1.0.0
     restart: unless-stopped
     depends_on:
       api:
