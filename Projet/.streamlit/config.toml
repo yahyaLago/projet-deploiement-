@@ -1,0 +1,14 @@
+# Theme PrediMaint : papier, encre marine et orange securite.
+# Les polices (titres en serif, texte en sans-serif) sont precisees dans
+# ui/app.py pour rester disponibles hors ligne, sans police externe.
+
+[theme]
+base = "light"
+primaryColor = "#d9480f"
+backgroundColor = "#f4eee2"
+secondaryBackgroundColor = "#ebe3d2"
+textColor = "#14263a"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false

@@ -18,6 +18,7 @@ COPY src/predimaint ./src/predimaint
 RUN pip install --no-cache-dir --no-deps .
 
 COPY ui ./ui
+COPY .streamlit ./.streamlit
 
 RUN useradd --create-home --uid 1000 appuser
 USER appuser

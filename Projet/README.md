@@ -140,8 +140,9 @@ Projet/
 │   ├── client.py                 # client Python de l'API (httpx), utilisé par l'UI
 │   ├── cli.py                    # commande `predimaint-predict` (prédiction locale)
 │   └── api.py                    # FastAPI (CORS, rôles, endpoints, journalisation)
-├── ui/app.py                     # Streamlit (Prédiction, Incident, Données, Supervision)
-├── web/index.html                # client web statique (fetch + X-API-Key, CORS)
+├── .streamlit/config.toml        # thème Streamlit (papier, encre marine, orange sécurité)
+├── ui/app.py                     # console Streamlit : 4 onglets, thème et textes vulgarisés
+├── web/index.html                # poste de quart : client web statique (fetch + X-API-Key, CORS)
 ├── rag_eval/questions.jsonl      # 17 questions de référence pour hit@3
 ├── scripts/
 │   ├── download_data.py          # téléchargement UCI + SHA-256
@@ -211,6 +212,29 @@ Ollama est **optionnel** : s'il tourne en local (`http://localhost:11434`) avec
 s'activent ; sinon tout fonctionne en TF-IDF extractif. Pour forcer le mode
 100 % hors ligne : `PREDIMAINT_LLM_ENABLED=0` (PowerShell :
 `$env:PREDIMAINT_LLM_ENABLED="0"`).
+
+## Les deux interfaces
+
+Les deux interfaces parlent à la **même API** : une seule logique de score et
+un seul assistant documentaire.
+
+| Interface | Adresse | À quoi elle sert |
+|---|---|---|
+| Console de maintenance (Streamlit) | <http://localhost:8501> | Le poste complet : prédiction et assistant, formulaire d'incident (LLM local), aperçu des données AI4I, supervision et réindexation admin. |
+| Poste de quart (client web statique) | <http://localhost:5500> | La version légère, sans installation : prédire et interroger les fiches, pour un écran d'atelier ou une démo CORS. |
+
+Les deux partagent le thème « papier, encre marine et orange sécurité »
+(`.streamlit/config.toml`, `ui/app.py`, `web/index.html`) : titres en serif,
+textes d'explication en langage courant, repères visuels non-emoji
+(symboles ▲ ◆ ●, icônes SVG), et détails bruts repliés dans des sections
+« Détails techniques ».
+
+Rôles et clés de démonstration (à remplacer dans `.env`) :
+
+- **clé technicien** `PREDIMAINT_API_KEY` (démo : `changez-moi`) : prédiction,
+  explications et assistant sur les fiches publiques ;
+- **clé administrateur** `PREDIMAINT_ADMIN_KEY` (démo : `changez-moi-admin`) :
+  en plus, fiche tarifaire et `POST /assistant/reindex`.
 
 ## Utiliser l'API
 
