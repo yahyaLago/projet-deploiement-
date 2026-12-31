@@ -15,7 +15,7 @@ expliquer **tout** le module (séances 1 à 12), pas seulement sa partie.
 | 4:10–5:00 | Membre 2 | `POST /incident` avec un message libre → incident JSON validé (ou `PREDIMAINT_LLM_ENABLED=0` → 503 expliqué, repli assumé) | Le LLM est local et optionnel ; le service reste utilisable sans lui |
 | 5:00–6:00 | Membre 3 | `python -m predimaint.evaluation` : tableau des seuils, seuil 0,27 retenu, 115 000 DH sur 2 000 cycles (10 FN, 10 FP) ; ADR 009 | Le seuil n'est pas choisi sur le F1 mais sur le coût et le critère de rappel ≥ 0,85 |
 | 6:00–6:40 | Membre 3 | Fiche du modèle `docs/model_card.md` : ce qu'il sait faire, ce qu'il ne sait pas faire, limites | On annonce les limites avant qu'on nous les demande |
-| 6:40–7:20 | Membre 4 | Onglet **Supervision** : compteurs, latence, dérive ; `GET /health` ; clé refusée sans en-tête (401) | Le service est supervisé, sécurisé et testé (206 tests hors ligne, ruff, CI) |
+| 6:40–7:20 | Membre 4 | Onglet **Supervision** : compteurs, latence, dérive ; `GET /health` ; clé refusée sans en-tête (401) | Le service est supervisé, sécurisé et testé (209 tests hors ligne, ruff, CI) |
 | 7:20–8:00 | Membre 4 | Schéma du workflow : données → DVC/MLflow → modèle → API Docker → UI ; tags `v1.0` et images ghcr | Le projet est reproductible et livré (tag `v1.0`, CI verte) |
 
 **Conseils :** préparer les deux relevés et la question tarifaire à l'avance
@@ -53,7 +53,7 @@ voix haute ni l'écrire dans le rapport.
 | 9 | CI/CD, déploiement, surveillance | workflow `projet-ci.yml` (ruff, pytest, wheel, hit@3, DVC, build, charge, ghcr sur tag), `/stats`, `/drift` | `.github/workflows/projet-ci.yml`, `monitoring.py` |
 | 10 | LLM, sortie structurée, embeddings | faux LLM dans les tests, schéma JSON + Pydantic, hit@3 TF-IDF 1,00 et sémantique 1,00 | `llm.py`, `tests/test_llm.py`, `reports/rag_metrics_*.json` |
 | 11 | RAG, citations, défense | rôles avant classement, filtre d'injection, `SCORE_MIN = 0,35`, refus `PAS_TROUVE`, sources vérifiées, reindex admin | `rag.py`, `corpus.py`, ADR 001, `tests/test_corpus.py` |
-| 12 | Mesurer, expliquer, documenter | seuil 0,27 justifié par le coût (ADR 009), `/explain`, fiche du modèle, 206 tests hors ligne | ce document, `docs/model_card.md`, `docs/adr/009-seuil-par-le-cout.md` |
+| 12 | Mesurer, expliquer, documenter | seuil 0,27 justifié par le coût (ADR 009), `/explain`, fiche du modèle, 209 tests hors ligne | ce document, `docs/model_card.md`, `docs/adr/009-seuil-par-le-cout.md` |
 
 ## 4. À vérifier la veille
 

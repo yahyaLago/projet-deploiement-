@@ -6,8 +6,8 @@ le critere du cahier des charges — 100 requetes sequentielles, 100 % de HTTP
 maintenance qui interroge l'API cycle par cycle.
 
 Usage :
-    python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
-    set PREDIMAINT_API_KEY=changez-moi && python scripts/load_test.py
+    python scripts/load_test.py --url http://localhost:8000 --api-key technician321
+    set PREDIMAINT_API_KEY=technician321 && python scripts/load_test.py
 
 Attention : l'API limite par defaut les requetes par utilisateur
 (PREDIMAINT_RATE_LIMIT=60/min). Pour un test de charge sequentiel, demarrer

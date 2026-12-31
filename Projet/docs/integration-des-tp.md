@@ -72,7 +72,7 @@ adaptée au sujet, et **ce qui le prouve** (test ou mesure).
   / 1 200 tr/min / 70 N·m / 240 min), `/explain` donne 0,8694 avec
   `wear_torque` +0,4017, `torque_nm` +0,3132, `rotational_speed_rpm` +0,1218,
   `tool_wear_min` +0,1041, `residual` −0,0624 (`additive=false`).
-- Suite de tests : **206 passed** (dont 33 nouveaux tests TP10 : 8 coût/seuil, 8 explication, 7 API `/explain`, 4 comportement, 6 fiche modèle), sans réseau,
+- Suite de tests : **209 passed** (dont 33 nouveaux tests TP10 : 8 coût/seuil, 8 explication, 7 API `/explain`, 4 comportement, 6 fiche modèle), sans réseau,
   sans Ollama, sans le vrai CSV ; `ruff check src ui tests scripts` : aucun
   avertissement.
 - Paquet : wheel `predimaint-1.0.0-py3-none-any.whl` construit avec

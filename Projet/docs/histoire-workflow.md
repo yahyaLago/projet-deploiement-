@@ -130,7 +130,7 @@ acquis venant se brancher sur le fil rouge « prédire puis aider à décider »
    `explain.py`), fiche du modèle (`docs/model_card.md`), tests de comportement,
    version 1.0.0 et tag `v1.0`.
 
-Tout a été versionné sur Git (`main`), vérifié par `ruff` et **206 tests pytest
+Tout a été versionné sur Git (`main`), vérifié par `ruff` et **209 tests pytest
 hors ligne**, et validé par la CI GitHub Actions.
 
 ---
@@ -402,7 +402,7 @@ fort depuis ce matin. »
 | **MLflow** | Traçabilité des runs : paramètres, métriques, baselines, modèle, `data_sha256` | `train.py`, `mlflow.db` (hors Git) |
 | **DVC** | Pipeline reproductible `download` → `train`, `dvc.lock`, `params.yaml`, stockage distant `stockage` (`push`/`pull`) | `dvc.yaml`, `dvc.lock`, `.dvc/config` |
 | **Docker + Compose** | Deux images reproductibles et un déploiement en deux services | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
-| **pytest** | 206 tests hors ligne (réseau, Ollama et CSV réels remplacés par des doubles) | `tests/` |
+| **pytest** | 209 tests hors ligne (réseau, Ollama et CSV réels remplacés par des doubles) | `tests/` |
 | **ruff** | Style et qualité (E, F, I, B, UP) | `pyproject.toml`, CI |
 | **Git / GitHub / Actions** | Versionnement, CI, artefacts Docker, publication ghcr sur tag | `.github/workflows/projet-ci.yml` |
 | **setuptools (`pyproject.toml`)** | Paquet installable, extras `ui`/`dev`, commande `predimaint-predict` | `pyproject.toml` |
@@ -427,7 +427,7 @@ fort depuis ce matin. »
    30 relevés, il vérifie que les températures et couples reçus restent proches
    de ceux de l'entraînement.
 5. **Le soir — Un développeur modifie le code.** Il pousse sur `main` ; la CI
-   rejoue ruff, les 206 tests, le wheel, le hit@3, le pipeline DVC (`repro`,
+   rejoue ruff, les 209 tests, le wheel, le hit@3, le pipeline DVC (`repro`,
    contrôle des métriques, `push`/`pull` distants), construit l'image et lance
    le test de charge. S'il pose un tag `v*`, les images partent vers ghcr.io.
 
@@ -438,7 +438,7 @@ fort depuis ce matin. »
 ```bash
 cd Projet
 ruff check src ui tests scripts
-pytest -q                       # 206 tests, hors ligne, ~40 s
+pytest -q                       # 209 tests, hors ligne, ~40 s
 
 # rejouer la chaîne données -> modèle (nécessite réseau la 1re fois)
 dvc repro

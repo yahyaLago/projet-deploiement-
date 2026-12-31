@@ -185,6 +185,50 @@ def test_une_erreur_sans_json_garde_le_texte():
     assert exc_info.value.detail == "modele absent"
 
 
+def test_une_erreur_de_validation_est_traduite_en_francais():
+    """Un 422 Pydantic devient une phrase lisible, sans jargon ni JSON brut."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            422,
+            json={
+                "detail": [
+                    {
+                        "type": "less_than_equal",
+                        "loc": ["body", "process_temperature_k"],
+                        "msg": "Input should be less than or equal to 400",
+                        "input": 1000,
+                        "ctx": {"le": 400},
+                    }
+                ]
+            },
+        )
+
+    api = _client(handler, api_key="cle-tech")
+    with pytest.raises(PrediMaintError) as exc_info:
+        api.predict(RELEVE)
+
+    detail = exc_info.value.detail
+    assert "Température du process" in detail
+    assert "1000 K" in detail
+    assert "400 K" in detail
+    assert "250 à 400 K" in detail
+    assert "less_than_equal" not in detail
+    assert "loc" not in detail
+
+
+def test_me_lit_le_role_avec_la_cle_du_client():
+    vus: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        vus.append(request.headers.get("X-API-Key"))
+        return httpx.Response(200, json={"nom": "admin", "role": "admin"})
+
+    api = _client(handler, api_key="cle-admin")
+    assert api.me() == {"nom": "admin", "role": "admin"}
+    assert vus == ["cle-admin"]
+
+
 def test_api_injoignable_est_signalee_avec_le_code_zero():
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connexion refusee", request=request)

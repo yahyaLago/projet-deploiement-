@@ -381,7 +381,7 @@ ratée, 1 500 DH par fausse alerte, section 5.5).
 | API documentée et sécurisée | FastAPI, endpoints de prédiction, d'explication, d'assistant, d'incident et de supervision, validation Pydantic, clé `X-API-Key`, rôles technicien/admin, CORS, OpenAPI | `src/predimaint/api.py`, `schemas.py`, `security.py`, `config.py` |
 | Interface utilisateur | Streamlit en quatre onglets : prédiction (score, alertes, facteurs, mode probable, assistant), incident (LLM local), données (AI4I), supervision (santé, stats, dérive, réindex admin) | `ui/app.py` |
 | Client web | Page statique `fetch` avec `X-API-Key`, CORS restreint, prédiction et assistant | `web/index.html` |
-| Tests | pytest : prétraitement, entraînement, calibration, coût et seuil, explication (`/explain`) et comportement du modèle, fiche du modèle, endpoints, 401/403/422/429/502/503, CORS, rôles, clés par utilisateur, rate limiting, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, client Python, CLI, paquet | `tests/` (206 tests, hors ligne) |
+| Tests | pytest : prétraitement, entraînement, calibration, coût et seuil, explication (`/explain`) et comportement du modèle, fiche du modèle, endpoints, 401/403/422/429/502/503, CORS, rôles, clés par utilisateur, rate limiting, injection, refus, citations, index sémantique, LLM simulé, monitoring, dérive, client Python, CLI, paquet | `tests/` (209 tests, hors ligne) |
 | Coût et explication (TP10) | Seuil justifié par le coût (10 000 DH / 1 500 DH), `POST /explain` (importance globale + effet local), fiche du modèle, tests de comportement | `src/predimaint/evaluation.py`, `src/predimaint/explain.py`, `docs/adr/009-seuil-par-le-cout.md`, `docs/model_card.md`, `tests/test_evaluation.py`, `tests/test_explain*.py`, `tests/test_comportement.py`, `tests/test_model_card.py` |
 | Conteneurisation | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI), fiches embarquées dans l'image API, volumes `index/` et `logs/` | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
 | Assistant RAG (optionnel) | Question en langage naturel sur les fiches, réponse sourcée ou refus | **fait** : `corpus.py`, `rag.py`, `rag_index.py`, `llm.py`, `docs/fiches/` (6 fiches), `POST /assistant`, onglet de l'UI — TF-IDF hors ligne + embeddings Ollama optionnels + LLM local validé, hit@3 évalué |
@@ -779,13 +779,13 @@ citations vérifiées côté LLM, et à terme signature des messages capteurs.
 | J1 — Cadrage | sections 1 à 5, choix du jeu de données | **fait** |
 | J2 — Socle | dépôt, structure, téléchargement des données, générateur de test, DVC | **fait** (`dvc repro` rejoue download → train) |
 | J3 — Modèle | entraînement RF + baselines, métriques, MLflow, calibration Platt/isotone | **fait** (Platt, seuil 0,27 ; F2 0,853 ; rappel 0,853 ; Brier 0,00818) |
-| J4 — Service | API FastAPI, validation, clés par utilisateur, rôles, rate limiting, tests, Docker | **fait** (206 tests, `docker compose` validé) |
+| J4 — Service | API FastAPI, validation, clés par utilisateur, rôles, rate limiting, tests, Docker | **fait** (209 tests, `docker compose` validé) |
 | J5 — Interface | Streamlit : quatre onglets (prédiction, incident, données, supervision) + client web statique | **fait** |
 | J6 — CI et durcissement | GitHub Actions : ruff, pytest, hit@3, DVC `repro` + stockage distant + `pull`, build Docker, fumée `/health`, test de charge | **fait** (`Projet — CI` vert ; p95 mesuré 66,8 ms) |
 | J7 — RAG (option) | corpus de fiches, recherche, citations, refus | **fait** : 6 fiches, assistant TF-IDF + sémantique optionnelle, `POST /assistant`, onglet dédié, tests de refus et de citations |
 | J8 — Documentation | étude finalisée, README, fiches, ADR, intégration des TP, commentaires | **fait** |
-| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 206 tests hors ligne |
-| J10 — Acquis TP10 | coût des erreurs et seuil justifié (ADR 009), explication des alertes (`POST /explain`), fiche du modèle, tests de comportement, version 1.0.0 | **fait** : seuil 0,27 conservé (115 000 DH sur 2 000 cycles), `docs/model_card.md`, 206 tests hors ligne, tag `v1.0` |
+| J9 — Acquis TP1–TP9 | rôles, CORS et client web, LLM local et incident, embeddings, hit@3, filtre d'injection, reindex admin, monitoring et dérive | **fait** : `docs/integration-des-tp.md`, hit@3 mesuré, 209 tests hors ligne |
+| J10 — Acquis TP10 | coût des erreurs et seuil justifié (ADR 009), explication des alertes (`POST /explain`), fiche du modèle, tests de comportement, version 1.0.0 | **fait** : seuil 0,27 conservé (115 000 DH sur 2 000 cycles), `docs/model_card.md`, 209 tests hors ligne, tag `v1.0` |
 
 ---
 
@@ -813,8 +813,8 @@ python scripts/train.py --data data/raw/ai4i2020.csv
 python scripts/train.py --data data/raw/ai4i2020.csv --calibration isotonic
 
 # API (clés historique ou par utilisateur, quota par minute)
-set PREDIMAINT_API_KEY=changez-moi        # PowerShell : $env:PREDIMAINT_API_KEY="changez-moi"
-set PREDIMAINT_ADMIN_KEY=changez-moi-admin
+set PREDIMAINT_API_KEY=technician321        # PowerShell : $env:PREDIMAINT_API_KEY="technician321"
+set PREDIMAINT_ADMIN_KEY=admin321
 set PREDIMAINT_API_KEYS=yahya:technicien:cle-yahya,mazine:admin:cle-mazine
 set PREDIMAINT_RATE_LIMIT=60
 uvicorn predimaint.api:app --port 8000
@@ -833,7 +833,7 @@ python -m predimaint.llm "La presse 3 chauffe, 85 °C."
 python -m predimaint.drift --last 100
 
 # test de charge (API démarrée avec PREDIMAINT_RATE_LIMIT=0)
-python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
+python scripts/load_test.py --url http://localhost:8000 --api-key technician321
 
 # tests, style et évaluation hors ligne
 pytest -q

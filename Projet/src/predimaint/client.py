@@ -21,6 +21,92 @@ from typing import Any
 
 import httpx
 
+CHAMPS_LISIBLES = {
+    "product_type": ("Type de produit", "", "L, M ou H"),
+    "air_temperature_k": ("Température de l'air", " K", "250 à 350 K"),
+    "process_temperature_k": ("Température du process", " K", "250 à 400 K"),
+    "rotational_speed_rpm": ("Vitesse de rotation", " tr/min", "0 à 10 000 tr/min"),
+    "torque_nm": ("Couple", " N·m", "0 à 500 N·m"),
+    "tool_wear_min": ("Usure de l'outil", " min", "0 à 10 000 min"),
+    "question": ("Question", "", "3 caractères minimum"),
+    "message": ("Message", "", "3 caractères minimum"),
+    "failure_mode": ("Mode de panne", "", "TWF, HDF, PWF, OSF ou RNF"),
+}
+
+
+def _nombre(valeur: Any) -> str:
+    """Affiche 1000.0 comme 1000, sans perdre les decimales utiles."""
+    if isinstance(valeur, float) and valeur.is_integer():
+        return str(int(valeur))
+    return str(valeur)
+
+
+def _formater_detail(detail: Any) -> str:
+    """Traduit les erreurs de validation Pydantic en phrases comprehensibles."""
+    if isinstance(detail, str):
+        return detail
+    if isinstance(detail, dict):
+        detail = [detail]
+    if not isinstance(detail, list):
+        return str(detail)
+
+    morceaux: list[str] = []
+    for element in detail:
+        if not isinstance(element, dict):
+            morceaux.append(str(element))
+            continue
+        location = [
+            str(x) for x in element.get("loc", []) if x not in ("body", "query", "path")
+        ]
+        champ = location[-1] if location else ""
+        nom, unite, plage = CHAMPS_LISIBLES.get(champ, (champ or "Requête", "", ""))
+        type_erreur = str(element.get("type", ""))
+        contexte = element.get("ctx") or {}
+        valeur = element.get("input")
+
+        if type_erreur in ("less_than_equal", "less_than"):
+            borne = contexte.get("le", contexte.get("lt"))
+            phrase = (
+                f"{nom} : {_nombre(valeur)}{unite} dépasse le maximum autorisé "
+                f"({_nombre(borne)}{unite})."
+            )
+            if plage:
+                phrase += f" Plage acceptée : {plage}."
+        elif type_erreur in ("greater_than_equal", "greater_than"):
+            borne = contexte.get("ge", contexte.get("gt"))
+            phrase = (
+                f"{nom} : {_nombre(valeur)}{unite} est sous le minimum autorisé "
+                f"({_nombre(borne)}{unite})."
+            )
+            if plage:
+                phrase += f" Plage acceptée : {plage}."
+        elif type_erreur == "missing":
+            phrase = f"{nom} : valeur obligatoire manquante."
+            if plage:
+                phrase += f" Plage acceptée : {plage}."
+        elif type_erreur in ("literal_error", "enum"):
+            phrase = f"{nom} : valeur non reconnue. Attendu : {plage or 'une valeur valide'}."
+        elif type_erreur in ("string_too_short", "too_short"):
+            minimum = contexte.get("min_length", 1)
+            phrase = f"{nom} : trop court (minimum {minimum} caractères)."
+        elif type_erreur in ("string_too_long", "too_long"):
+            maximum = contexte.get("max_length", "?")
+            phrase = f"{nom} : trop long (maximum {maximum} caractères)."
+        elif type_erreur in (
+            "float_parsing",
+            "float_type",
+            "int_parsing",
+            "int_type",
+            "bool_parsing",
+            "bool_type",
+        ):
+            phrase = f"{nom} : une valeur numérique est attendue (reçu : {_nombre(valeur)})."
+        else:
+            phrase = f"{nom} : valeur invalide."
+        if phrase not in morceaux:
+            morceaux.append(phrase)
+    return " ".join(morceaux) or "Requête invalide."
+
 
 class PrediMaintError(RuntimeError):
     """Erreur HTTP ou reseau renvoyee par l'API, avec son code et son detail."""
@@ -79,7 +165,7 @@ class PrediMaintClient:
             except (ValueError, AttributeError):
                 detail = reponse.text
             if not isinstance(detail, str):
-                detail = str(detail)
+                detail = _formater_detail(detail)
             raise PrediMaintError(reponse.status_code, detail)
 
         try:
@@ -92,6 +178,10 @@ class PrediMaintClient:
     def health(self) -> dict:
         """Etat du service et chargement du modele."""
         return self._request("GET", "/health")
+
+    def me(self) -> dict:
+        """Identite et role associes a la cle technicien (technicien ou admin)."""
+        return self._request("GET", "/me")
 
     def stats(self) -> dict:
         """Compteurs de requetes depuis le demarrage (supervision TP7)."""

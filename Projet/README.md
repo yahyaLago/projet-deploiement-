@@ -55,7 +55,7 @@ Liens utiles :
 | Stockage DVC distant (`dvc push`/`pull`, CI `pipeline-dvc`) | fait |
 | Entraînement Random Forest, baselines, seuil par validation croisée, calibration Platt/isotone | fait |
 | Métriques (F2, rappel, précision, PR-AUC, Brier, fausses alertes) et MLflow | fait |
-| API FastAPI `/predict`, `/explain`, `/health`, `/model`, `/assistant`, `/assistant/reindex`, `/incident`, `/stats`, `/drift`, `/dataset/summary` | faite |
+| API FastAPI `/predict`, `/explain`, `/health`, `/model`, `/me`, `/assistant`, `/assistant/reindex`, `/incident`, `/stats`, `/drift`, `/dataset/summary` | faite |
 | Validation Pydantic des plages physiques et du formulaire `Incident` | faite |
 | Rôles technicien / admin (`PREDIMAINT_API_KEY`, `PREDIMAINT_ADMIN_KEY`), clés par utilisateur (`PREDIMAINT_API_KEYS`), 401 / 403 | faits |
 | Rate limiting par utilisateur (429 + `Retry-After`, `PREDIMAINT_RATE_LIMIT`) | fait |
@@ -70,7 +70,7 @@ Liens utiles :
 | Empreinte SHA-256 des données dans le bundle et dans MLflow (TP5) | faite |
 | Client web statique `web/index.html` (CORS) | fait |
 | Explication des alertes (`POST /explain`), coût des erreurs et seuil justifié (ADR 009), fiche du modèle | faits (TP10) |
-| Tests pytest (206 tests, hors ligne) | faits |
+| Tests pytest (209 tests, hors ligne) | faits |
 | Test de charge (`scripts/load_test.py`, p95 < 150 ms) | fait et vert |
 | Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI) | faits |
 | CI GitHub Actions (ruff + pytest + wheel + hit@3 + DVC repro/distante + build Docker + test de charge) | faite |
@@ -154,7 +154,7 @@ Projet/
 ├── dvc.yaml, dvc.lock            # pipeline DVC
 ├── .dvc/config                   # stockage distant DVC (S3 MinIO local)
 ├── params.yaml                   # paramètres d'entraînement (DVC, calibration)
-├── tests/                        # pytest (206 tests, hors ligne)
+├── tests/                        # pytest (209 tests, hors ligne)
 ├── Dockerfile                    # image de l'API (fiches incluses, paquet installé)
 ├── Dockerfile.ui                 # image de l'interface (Streamlit + client, sans scikit-learn)
 ├── docker-compose.yml            # API + UI
@@ -189,8 +189,8 @@ python scripts/train.py            # écrit models/model.joblib, journalise dans
 # sans réseau : python scripts/train.py --synthetic
 
 # 3. l'API
-set PREDIMAINT_API_KEY=changez-moi              # PowerShell : $env:PREDIMAINT_API_KEY="changez-moi"
-set PREDIMAINT_ADMIN_KEY=changez-moi-admin      # PowerShell : $env:PREDIMAINT_ADMIN_KEY="changez-moi-admin"
+set PREDIMAINT_API_KEY=technician321              # PowerShell : $env:PREDIMAINT_API_KEY="technician321"
+set PREDIMAINT_ADMIN_KEY=admin321      # PowerShell : $env:PREDIMAINT_ADMIN_KEY="admin321"
 uvicorn predimaint.api:app --port 8000
 
 # 4. l'interface, dans un autre terminal
@@ -231,10 +231,23 @@ textes d'explication en langage courant, repères visuels non-emoji
 
 Rôles et clés de démonstration (à remplacer dans `.env`) :
 
-- **clé technicien** `PREDIMAINT_API_KEY` (démo : `changez-moi`) : prédiction,
+- **clé technicien** `PREDIMAINT_API_KEY` (démo : `technician321`) : prédiction,
   explications et assistant sur les fiches publiques ;
-- **clé administrateur** `PREDIMAINT_ADMIN_KEY` (démo : `changez-moi-admin`) :
+- **clé administrateur** `PREDIMAINT_ADMIN_KEY` (démo : `admin321`) :
   en plus, fiche tarifaire et `POST /assistant/reindex`.
+
+À la connexion, les deux interfaces vérifient la clé auprès de l'API
+(`GET /me`, 401 si elle est absente ou fausse) avant d'ouvrir les outils :
+la console affiche une page d'accueil tant qu'aucune session n'est ouverte, et
+le poste de quart garde ses boutons verrouillés. Une fois connecté, le rôle
+est rappelé dans un bandeau (technicien ou administrateur) et les options
+diffèrent : la réindexation n'apparaît que pour l'administrateur, et une
+question sur les tarifs posée avec la clé technicien explique pourquoi la
+fiche n'est pas renvoyée.
+
+Dans le poste de quart, l'étape « Comparer » montre en direct le relevé face
+aux plages usuelles et aux règles constructeur (TWF, HDF, PWF, OSF), avant
+même l'appel au modèle. La console propose le même comparateur après le score.
 
 ## Utiliser l'API
 
@@ -243,7 +256,7 @@ Rôles et clés de démonstration (à remplacer dans `.env`) :
 ```bash
 curl -X POST http://localhost:8000/predict ^
   -H "Content-Type: application/json" ^
-  -H "X-API-Key: changez-moi" ^
+  -H "X-API-Key: technician321" ^
   -d "{\"product_type\":\"M\",\"air_temperature_k\":298.1,\"process_temperature_k\":308.6,\"rotational_speed_rpm\":1551,\"torque_nm\":42.8,\"tool_wear_min\":0}"
 ```
 
@@ -275,7 +288,7 @@ orienter l'assistant documentaire. Chaque prédiction est aussi écrite dans
 ```bash
 curl -X POST http://localhost:8000/explain ^
   -H "Content-Type: application/json" ^
-  -H "X-API-Key: changez-moi" ^
+  -H "X-API-Key: technician321" ^
   -d "{\"product_type\":\"L\",\"air_temperature_k\":300.0,\"process_temperature_k\":302.0,\"rotational_speed_rpm\":1200,\"torque_nm\":70.0,\"tool_wear_min\":240}"
 ```
 
@@ -344,7 +357,7 @@ l'[ADR 009](docs/adr/009-seuil-par-le-cout.md) et les chiffres dans la
 ```bash
 curl -X POST http://localhost:8000/assistant ^
   -H "Content-Type: application/json" ^
-  -H "X-API-Key: changez-moi" ^
+  -H "X-API-Key: technician321" ^
   -d "{\"question\":\"usure de l'outil, faut-il changer la plaquette ?\"}"
 ```
 
@@ -377,7 +390,7 @@ force l'extrait sans appeler Ollama.
 ### Reindexation (admin)
 
 ```bash
-curl -X POST http://localhost:8000/assistant/reindex -H "X-API-Key: changez-moi-admin"
+curl -X POST http://localhost:8000/assistant/reindex -H "X-API-Key: admin321"
 # -> 200 {"passages": 40, "phrases_retirees": [], "index_semantique": true, ...}
 ```
 
@@ -391,7 +404,7 @@ même rechargé et `index_semantique` vaut `false` avec l'erreur en clair.
 ```bash
 curl -X POST http://localhost:8000/incident ^
   -H "Content-Type: application/json" ^
-  -H "X-API-Key: changez-moi" ^
+  -H "X-API-Key: technician321" ^
   -d "{\"message\":\"La presse 3 chauffe, 85 °C, et vibre fort depuis ce matin.\"}"
 ```
 
@@ -408,6 +421,9 @@ clé : 401. Si `PREDIMAINT_LLM_ENABLED=0` : 503.
 ### Supervision et dérive
 
 - `GET /health` : état + `model_loaded` (public).
+- `GET /me` : nom et rôle associés à la clé (`technicien` ou `admin`, 401 si
+  clé absente ou fausse) ; les deux interfaces s'en servent pour afficher les
+  droits après connexion.
 - `GET /stats` : nombre de requêtes, erreurs 5xx, latence moyenne et max,
   répartition par code HTTP depuis le démarrage.
 - `GET /model` : seuil, métriques, date d'entraînement, variables, méthode de
@@ -448,10 +464,10 @@ python -m predimaint.rag_index
 python -m predimaint.rag_eval --semantique -k 3 --out reports/rag_metrics_semantique.json
 
 # API démarrée, modèle chargé :
-python scripts/load_test.py --url http://localhost:8000 --api-key changez-moi
+python scripts/load_test.py --url http://localhost:8000 --api-key technician321
 ```
 
-Les 206 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
+Les 209 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
 ils entraînent une petite forêt sur le jeu synthétique (fixture de session) et
 remplacent le LLM, les embeddings et le client HTTP par des doubles hors ligne.
 Ils couvrent l'entraînement, les schémas, l'API (401/403/422/429/503/502), le

@@ -84,8 +84,22 @@ def test_racine_liste_les_endpoints(client):
     corps = client.get("/").json()
     assert corps["service"] == "PrediMaint"
     for endpoint in ("/predict", "/assistant", "/assistant/reindex", "/incident",
-                     "/stats", "/drift", "/dataset/summary"):
+                     "/me", "/stats", "/drift", "/dataset/summary"):
         assert endpoint in corps["endpoints"]
+
+
+def test_me_identifie_le_role_associe_a_la_cle(client):
+    """La console web lit /me pour afficher le role et ses droits."""
+    technicien = client.get("/me", headers=_entetes())
+    assert technicien.status_code == 200
+    assert technicien.json() == {"nom": "technicien", "role": "technicien"}
+
+    admin = client.get("/me", headers=_entetes(CLE_ADMIN))
+    assert admin.status_code == 200
+    assert admin.json() == {"nom": "admin", "role": "admin"}
+
+    assert client.get("/me", headers=_entetes("mauvaise")).status_code == 401
+    assert client.get("/me").status_code == 401
 
 
 def test_cors_autorise_le_client_web_local(client):

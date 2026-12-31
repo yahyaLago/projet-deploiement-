@@ -7,12 +7,15 @@
   <style>
     :root {
       color-scheme: light;
-      --papier: #f4eee2;
+      --papier: #f2ebdc;
+      --papier-2: #e9dfca;
       --carte: #fffdf8;
-      --encre: #14263a;
+      --encre: #13263a;
+      --encre-2: #1d3a55;
       --encre-douce: #4a5a6b;
-      --bord: #d9cfbb;
+      --bord: #d8cdb8;
       --orange: #d9480f;
+      --orange-2: #b83a08;
       --orange-clair: #fbe4d8;
       --vert: #246b4e;
       --vert-clair: #e2f0e8;
@@ -23,6 +26,7 @@
       --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
       --sans: "Aptos", "Segoe UI", system-ui, -apple-system, sans-serif;
       --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+      --ombre: 0 10px 26px rgba(19, 38, 58, .09);
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -30,383 +34,691 @@
       margin: 0;
       font-family: var(--sans);
       color: var(--encre);
+      line-height: 1.5;
       background-color: var(--papier);
       background-image:
-        radial-gradient(circle at 12% 4%, rgba(217, 72, 15, .08), transparent 30%),
-        radial-gradient(circle at 90% 0%, rgba(31, 110, 140, .09), transparent 26%),
-        radial-gradient(rgba(20, 38, 58, .055) 1px, transparent 1px);
-      background-size: auto, auto, 22px 22px;
-      line-height: 1.5;
+        radial-gradient(1100px 500px at 85% -10%, rgba(31, 110, 140, .16), transparent 60%),
+        radial-gradient(900px 480px at -10% 30%, rgba(217, 72, 15, .10), transparent 60%),
+        radial-gradient(rgba(19, 38, 58, .06) 1px, transparent 1px),
+        repeating-linear-gradient(135deg, rgba(19, 38, 58, .022) 0 1px, transparent 1px 14px);
+      background-size: auto, auto, 22px 22px, auto;
+      background-attachment: fixed;
     }
-    .enveloppe { max-width: 1120px; margin: 0 auto; padding: 22px 16px 40px; }
+    a { color: var(--orange-2); }
 
-    /* --- En-tete -------------------------------------------------------- */
-    .hero {
-      text-align: center;
-      background: linear-gradient(180deg, #fffdf8 0%, #f8f2e6 100%);
-      border: 1px solid var(--bord);
-      border-top: 5px solid var(--orange);
-      border-radius: 16px;
-      padding: 28px 22px 24px;
-      box-shadow: 0 10px 26px rgba(20, 38, 58, .07);
-      margin-bottom: 14px;
+    /* --- Barre haute et cycle de vie ----------------------------------- */
+    .ruban { height: 5px; background: repeating-linear-gradient(135deg, var(--orange) 0 16px, #f2b279 16px 32px); }
+    .barre {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 11px 26px; background: rgba(19, 38, 58, .96);
+      color: #f4ede0; backdrop-filter: blur(6px);
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
     }
+    .marque { display: inline-flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 1.2rem; color: #fffdf8; text-decoration: none; white-space: nowrap; }
+    .marque svg { width: 24px; height: 24px; color: #f08c4b; }
+    .marque span { font-family: var(--sans); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: #e9a178; margin-left: 2px; }
+    .barre-droite { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+    .pastille {
+      display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px;
+      border-radius: 999px; font-size: .76rem; border: 1px solid rgba(255, 255, 255, .18);
+      background: rgba(255, 255, 255, .06); color: #dbe3ea; white-space: nowrap;
+    }
+    .pastille .point { width: 8px; height: 8px; border-radius: 50%; background: #c8a24a; display: inline-block; }
+    .pastille.en-ligne .point { background: #4fc38b; animation: battement 1.8s infinite; }
+    .pastille.hors-ligne .point { background: #e27267; }
+    @keyframes battement { 0%, 100% { box-shadow: 0 0 0 0 rgba(79, 195, 139, .65); } 50% { box-shadow: 0 0 0 6px rgba(79, 195, 139, 0); } }
+
+    /* --- Boutons --------------------------------------------------------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 9px 18px; border-radius: 8px; border: 1px solid transparent;
+      font: inherit; font-weight: 650; font-size: .9rem; cursor: pointer; text-decoration: none;
+      transition: transform .15s, background .15s, border-color .15s, box-shadow .15s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .btn-orange { background: var(--orange); border-color: var(--orange); color: #fffdf8; box-shadow: 0 6px 16px rgba(217, 72, 15, .25); }
+    .btn-orange:hover { background: var(--orange-2); border-color: var(--orange-2); }
+    .btn-encre { background: var(--encre); border-color: var(--encre); color: #fdf8ee; }
+    .btn-encre:hover { background: var(--orange); border-color: var(--orange); }
+    .btn-clair { background: #fffdf8; border-color: rgba(255, 255, 255, .35); color: #fffdf8; }
+    .btn-clair:hover { border-color: #f08c4b; color: #ffd9bf; background: rgba(217, 72, 15, .2); }
+    .btn-fantome { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .28); color: #fffdf8; }
+    .btn-fantome:hover { background: rgba(255, 255, 255, .14); }
+    .btn-contour { background: transparent; color: var(--encre); border-color: var(--bord); font-weight: 550; padding: 6px 11px; font-size: .78rem; }
+    .btn-contour:hover { border-color: var(--orange); color: var(--orange-2); background: var(--orange-clair); }
+    .btn-petit { padding: 8px 14px; font-size: .82rem; }
+    .btn-large { padding: 11px 22px; font-size: .95rem; }
+
+    .enveloppe { max-width: 1180px; margin: 0 auto; padding: 20px 18px 36px; }
+
+    /* --- Hero ------------------------------------------------------------ */
+    .hero {
+      position: relative; overflow: hidden; text-align: center;
+      padding: 38px 24px 0; margin-bottom: 16px;
+      border-radius: 18px; color: #f7f0e3;
+      background:
+        radial-gradient(640px 300px at 82% 15%, rgba(240, 140, 75, .28), transparent 65%),
+        radial-gradient(520px 300px at 12% 90%, rgba(31, 110, 140, .42), transparent 65%),
+        linear-gradient(135deg, #0d1e30 0%, #16324c 55%, #13263a 100%);
+      box-shadow: 0 16px 38px rgba(13, 30, 48, .28);
+    }
+    .hero::after {
+      content: ""; position: absolute; width: 420px; height: 420px; right: -120px; top: -160px;
+      border-radius: 50%; pointer-events: none; z-index: 0;
+      background: radial-gradient(circle, rgba(240, 140, 75, .22), transparent 65%);
+      animation: flotte 9s ease-in-out infinite alternate;
+    }
+    @keyframes flotte {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to { transform: translate3d(-44px, 34px, 0) scale(1.14); }
+    }
+    .hero::before {
+      content: ""; position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+      background-size: 34px 34px; mask-image: linear-gradient(180deg, #000 10%, transparent 92%);
+    }
+    .hero-visuel { position: absolute; right: -38px; top: -26px; width: 330px; opacity: .33; pointer-events: none; }
+    .hero-visuel2 { position: absolute; left: -50px; bottom: 34px; width: 300px; opacity: .22; pointer-events: none; transform: scaleX(-1); }
+    .hero-contenu { position: relative; z-index: 1; }
     .eyebrow {
       display: inline-flex; align-items: center; gap: 8px;
       font-size: .72rem; font-weight: 700; letter-spacing: .16em;
-      text-transform: uppercase; color: var(--orange);
+      text-transform: uppercase; color: #f3a36b;
     }
-    .eyebrow svg { width: 16px; height: 16px; }
+    .eyebrow svg { width: 17px; height: 17px; }
     .hero h1 {
-      font-family: var(--serif); font-weight: 700;
-      font-size: clamp(2.2rem, 5vw, 3.3rem);
-      margin: 8px 0 4px; line-height: 1.05; letter-spacing: -.01em;
+      font-family: var(--serif); font-weight: 700; letter-spacing: -.015em;
+      font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.06; margin: 10px auto 8px; max-width: 760px;
+      color: #fffdf8;
     }
-    .hero .baseline {
-      max-width: 640px; margin: 0 auto; text-align: center;
-      font-size: 1.04rem; color: var(--encre-douce);
+    .hero h1 .surligne { color: #f6a877; font-style: italic; }
+    .hero .baseline { max-width: 620px; margin: 0 auto; font-size: 1.03rem; color: #ced9e4; text-align: center; }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 18px 0 22px; }
+    .hero-stats {
+      position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr);
+      margin: 0 -24px; border-top: 1px solid rgba(255, 255, 255, .12);
+      background: rgba(8, 19, 31, .5);
     }
-    .hero .baseline em { color: var(--encre); }
-    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
-    .chip {
-      font-size: .78rem; padding: 5px 12px; border-radius: 999px;
-      border: 1px solid var(--bord); background: #fff; color: var(--encre-douce);
-    }
-    .chip b { color: var(--encre); }
+    .hero-stat { padding: 11px 8px 12px; text-align: center; border-right: 1px solid rgba(255, 255, 255, .08); }
+    .hero-stat:last-child { border-right: 0; }
+    .hero-stat b { display: block; font-family: var(--serif); font-size: 1.3rem; color: #fffdf8; }
+    .hero-stat span { font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: #aebdcc; }
 
-    /* --- Etapes --------------------------------------------------------- */
-    .etapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+    /* --- Etapes ---------------------------------------------------------- */
+    .etapes { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: 10px; margin-bottom: 20px; }
     .etape {
-      text-align: center; padding: 16px 14px; background: var(--carte);
-      border: 1px solid var(--bord); border-radius: 12px;
+      position: relative; text-align: center; padding: 15px 16px 13px;
+      background: var(--carte); border: 1px solid var(--bord); border-radius: 13px;
+      box-shadow: 0 4px 14px rgba(19, 38, 58, .05); transition: transform .18s, box-shadow .18s, border-color .18s;
     }
+    .etape:hover { transform: translateY(-3px); border-color: #e7b08c; box-shadow: var(--ombre); }
     .etape .num {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 34px; height: 34px; border-radius: 50%;
-      background: var(--encre); color: #fdf8ee;
-      font-family: var(--mono); font-size: .82rem; font-weight: 700;
+      width: 32px; height: 32px; border-radius: 50%; background: var(--encre);
+      color: #fdf8ee; font-family: var(--mono); font-size: .78rem; font-weight: 700;
     }
-    .etape h3 { font-family: var(--serif); font-size: 1.08rem; margin: 8px 0 4px; }
-    .etape p { margin: 0; font-size: .86rem; color: var(--encre-douce); }
-
-    /* --- Bandeau des deux interfaces ----------------------------------- */
-    .bandeau {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
-      gap: 10px 22px; text-align: center;
-      padding: 12px 16px; margin-bottom: 20px;
-      background: #14263a; color: #f1e9da; border-radius: 12px;
-      font-size: .86rem;
-    }
-    .bandeau strong { color: #fffdf8; }
-    .bandeau a { color: #f6a877; font-weight: 600; text-decoration: none; }
-    .bandeau a:hover { text-decoration: underline; }
-    .bandeau .sep { opacity: .35; }
+    .etape.actif { border-top: 3px solid var(--orange); }
+    .etape h3 { font-family: var(--serif); font-size: 1.08rem; margin: 7px 0 3px; }
+    .etape p { margin: 0; font-size: .84rem; color: var(--encre-douce); }
+    .fleche { display: flex; align-items: center; color: #b3a48b; font-size: 1.4rem; }
+    .ancre { scroll-margin-top: 74px; }
 
     /* --- Grille principale --------------------------------------------- */
-    .grille-principale {
-      display: grid; grid-template-columns: minmax(260px, .85fr) minmax(0, 1.7fr);
-      gap: 20px; align-items: start;
-    }
+    .grille-principale { display: grid; grid-template-columns: minmax(270px, .82fr) minmax(0, 1.65fr); gap: 20px; align-items: start; }
     .colonne { display: grid; gap: 20px; }
     .carte {
-      background: var(--carte); border: 1px solid var(--bord); border-radius: 14px;
-      padding: 20px 20px 18px; box-shadow: 0 6px 18px rgba(20, 38, 58, .05);
+      background: var(--carte); border: 1px solid var(--bord); border-radius: 15px;
+      padding: 20px 20px 18px; box-shadow: 0 6px 18px rgba(19, 38, 58, .055);
+      transition: box-shadow .2s, transform .2s;
     }
-    .carte > h2, .entete-carte { text-align: center; }
-    .entete-carte { margin-bottom: 12px; }
-    .entete-carte .kicker {
-      font-size: .7rem; font-weight: 700; letter-spacing: .16em;
-      text-transform: uppercase; color: var(--orange);
-    }
-    .entete-carte h2 {
-      font-family: var(--serif); font-size: 1.55rem; margin: 4px 0 2px;
-    }
+    .entete-carte { text-align: center; margin-bottom: 12px; }
+    .entete-carte .kicker { font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--orange-2); }
+    .entete-carte h2 { font-family: var(--serif); font-size: 1.55rem; margin: 4px 0 3px; letter-spacing: -.01em; }
     .entete-carte p { margin: 0 auto; max-width: 560px; color: var(--encre-douce); font-size: .9rem; }
-    label {
-      display: block; font-size: .78rem; font-weight: 700; margin: 12px 0 4px;
-      color: var(--encre); letter-spacing: .01em;
-    }
+    .entete-carte .filet { width: 46px; height: 3px; border-radius: 999px; background: var(--orange); margin: 8px auto 0; }
+
+    label { display: block; font-size: .78rem; font-weight: 700; margin: 12px 0 4px; color: var(--encre); }
     label .aide { font-weight: 400; color: var(--encre-douce); }
     input, select, textarea {
       width: 100%; padding: 9px 11px; border: 1px solid var(--bord);
       border-radius: 8px; font: inherit; color: var(--encre); background: #fffefb;
+      transition: border-color .15s, box-shadow .15s;
     }
-    input:focus, select:focus, textarea:focus {
-      outline: 2px solid rgba(217, 72, 15, .35); border-color: var(--orange);
-    }
-    textarea { resize: vertical; min-height: 74px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(217, 72, 15, .16); }
+    textarea { resize: vertical; min-height: 72px; }
+    .aide-champ { display: block; margin-top: 3px; font-size: .7rem; color: #7b8794; line-height: 1.3; }
     .grille-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
-    button {
-      background: var(--encre); color: #fdf8ee; border: 1px solid var(--encre);
-      border-radius: 8px; padding: 9px 18px; font: inherit; font-weight: 600;
-      cursor: pointer; transition: background .15s, border-color .15s;
-    }
-    button:hover { background: var(--orange); border-color: var(--orange); color: #fff; }
-    button.contour {
-      background: transparent; color: var(--encre); border-color: var(--bord);
-      font-weight: 500; padding: 6px 11px; font-size: .78rem;
-    }
-    button.contour:hover { border-color: var(--orange); color: var(--orange); background: var(--orange-clair); }
-    .petit-bouton { display: inline-block; margin-top: 8px; }
     .note { font-size: .8rem; color: var(--encre-douce); margin: 10px 0 0; }
     .centre { text-align: center; }
 
-    /* --- Bloc cles ----------------------------------------------------- */
+    /* --- Connexion ------------------------------------------------------- */
     .cles {
       margin-top: 12px; padding: 11px 13px; border-left: 3px solid var(--orange);
       border-radius: 0 8px 8px 0; background: var(--orange-clair);
       font-size: .8rem; line-height: 1.55;
     }
-    .cles code {
-      font-family: var(--mono); font-size: .76rem; background: rgba(20, 38, 58, .08);
-      padding: 1px 5px; border-radius: 4px;
+    .cles code { font-family: var(--mono); font-size: .76rem; background: rgba(19, 38, 58, .09); padding: 1px 5px; border-radius: 4px; }
+    .statut-connexion { margin-top: 12px; }
+    .role-carte {
+      border-radius: 12px; padding: 13px 14px; border: 1px solid var(--bord);
+      background: #fbf7ee; font-size: .85rem; line-height: 1.5;
     }
-    .statut { margin-top: 10px; font-size: .8rem; text-align: center; min-height: 1.2em; }
-    .statut.ok { color: var(--vert); }
-    .statut.ko { color: var(--rouge); }
+    .role-carte.ok { border-left: 4px solid var(--vert); background: var(--vert-clair); }
+    .role-carte.admin { border-left: 4px solid var(--orange); background: var(--orange-clair); }
+    .role-carte.erreur { border-left: 4px solid var(--rouge); background: var(--rouge-clair); }
+    .role-carte .role-titre { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; margin-bottom: 5px; }
+    .role-carte .etiquette { font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: #fffdf8; border: 1px solid var(--bord); color: var(--encre); }
+    .role-carte ul { margin: 6px 0 0; padding-left: 18px; }
+    .role-carte li { margin: 2px 0; }
+
+    /* --- Zone lire le score --------------------------------------------- */
+    .jauge-guide { margin: 4px 0 10px; }
+    .jauge-guide .barre-zones { display: flex; height: 14px; border-radius: 999px; overflow: hidden; }
+    .jauge-guide .z-verte { width: 13.5%; background: var(--vert); }
+    .jauge-guide .z-ambre { width: 13.5%; background: #c8952b; }
+    .jauge-guide .z-rouge { width: 73%; background: var(--rouge); }
+    .jauge-guide .legende { display: flex; justify-content: space-between; margin-top: 5px; font-size: .68rem; color: var(--encre-douce); font-family: var(--mono); }
+    .pastilles-zone { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 10px; }
+    .pastille-zone { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; padding: 3px 9px; border-radius: 999px; }
+    .pastille-zone.verte { background: var(--vert-clair); color: var(--vert); }
+    .pastille-zone.ambre { background: var(--jaune-clair); color: var(--jaune); }
+    .pastille-zone.rouge { background: var(--rouge-clair); color: var(--rouge); }
+
+    .carte-console { background: linear-gradient(160deg, #13263a 0%, #1c3a55 100%); color: #e8e0d2; border-color: #13263a; }
+    .carte-console h2 { color: #fffdf8; }
+    .carte-console p { color: #c9d4df; }
+    .carte-console .kicker { color: #f3a36b; }
+    .carte-console .btn { margin-top: 4px; }
+
+    /* --- Etapes de contenu ---------------------------------------------- */
+    .etape-carte { border-top: 4px solid var(--encre); }
+    #etape-2 { border-top-color: var(--orange); }
+    #etape-3 { border-top-color: #2f7d8c; }
+    .badge-etape {
+      display: inline-flex; align-items: center; gap: 7px; margin-bottom: 6px;
+      font-size: .7rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; color: var(--orange-2);
+    }
+    .badge-etape .rond {
+      display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+      border-radius: 50%; background: var(--orange); color: #fff; font-family: var(--mono);
+      font-size: .68rem; letter-spacing: 0;
+    }
+
+    /* --- Scenarios ------------------------------------------------------- */
+    .scenarios { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin: 2px 0 4px; }
+    .scenario {
+      background: #fbf7ee; border: 1px solid var(--bord); color: var(--encre);
+      border-radius: 999px; padding: 5px 12px; font-size: .78rem; cursor: pointer;
+      transition: background .15s, border-color .15s, color .15s;
+    }
+    .scenario:hover { border-color: var(--orange); color: var(--orange-2); background: var(--orange-clair); }
+    .scenario.actif { background: var(--encre); border-color: var(--encre); color: #fffdf8; }
+    .scenario-aide { text-align: center; font-size: .74rem; color: #7b8794; margin: 2px 0 8px; min-height: 1.1em; }
 
     /* --- Resultat prediction ------------------------------------------- */
-    .resultat {
-      margin-top: 16px; padding: 20px 22px 18px; border-radius: 14px;
-      border: 1px solid var(--bord); border-top: 5px solid var(--bord);
-      background: #fffdf8; text-align: center;
+    .attente {
+      text-align: center; padding: 20px 18px; border: 1px dashed #cdbfa6; border-radius: 13px;
+      background: #fbf7ee; color: var(--encre-douce); font-size: .88rem;
     }
+    .attente strong { display: block; font-family: var(--serif); font-size: 1.08rem; color: var(--encre); margin-bottom: 3px; }
+    .attente ul { display: inline-block; text-align: left; margin: 8px auto 0; padding-left: 18px; }
+    .attente li { margin: 2px 0; }
+    .resultat {
+      margin-top: 2px; padding: 20px 22px 18px; border-radius: 14px;
+      border: 1px solid var(--bord); border-top: 5px solid var(--bord);
+      background: #fffdf8; text-align: center; animation: apparait .25s ease-out;
+    }
+    @keyframes apparait { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
     .resultat.eleve { border-top-color: var(--rouge); }
     .resultat.moyen { border-top-color: #c08a1e; }
     .resultat.faible { border-top-color: var(--vert); }
-    .badge {
-      display: inline-flex; align-items: center; gap: 7px; padding: 4px 13px;
-      border-radius: 999px; font-size: .78rem; font-weight: 700;
-      letter-spacing: .07em; text-transform: uppercase;
-    }
+    .badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 13px; border-radius: 999px; font-size: .78rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
     .eleve .badge { background: var(--rouge-clair); color: var(--rouge); }
     .moyen .badge { background: var(--jaune-clair); color: var(--jaune); }
     .faible .badge { background: var(--vert-clair); color: var(--vert); }
     .verdict { display: block; margin-top: 8px; font-family: var(--serif); font-size: 1.2rem; }
-    .score-valeur {
-      display: block; font-family: var(--serif); font-size: clamp(2.8rem, 6vw, 4rem);
-      line-height: 1; margin-top: 10px; color: var(--encre);
-    }
-    .score-label {
-      display: block; margin-top: 4px; font-size: .8rem; letter-spacing: .1em;
-      text-transform: uppercase; color: var(--encre-douce);
-    }
-    .jauge {
-      position: relative; height: 12px; max-width: 560px; margin: 20px auto 26px;
-      border-radius: 999px; background: #e9e1d0;
-    }
-    .jauge-remplie { height: 100%; border-radius: 999px; background: var(--encre); }
+    .score-valeur { display: block; font-family: var(--serif); font-size: clamp(2.8rem, 6vw, 4rem); line-height: 1; margin-top: 10px; color: var(--encre); }
+    .score-label { display: block; margin-top: 4px; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; color: var(--encre-douce); }
+    .jauge { position: relative; height: 13px; max-width: 560px; margin: 22px auto 28px; border-radius: 999px; background: linear-gradient(90deg, rgba(36, 107, 78, .16) 0 13.5%, rgba(192, 138, 30, .18) 13.5% 27%, rgba(178, 58, 47, .14) 27% 100%); }
+    .jauge-remplie { height: 100%; border-radius: 999px; background: var(--encre); transition: width .6s ease-out; }
     .eleve .jauge-remplie { background: var(--rouge); }
     .moyen .jauge-remplie { background: #c08a1e; }
     .faible .jauge-remplie { background: var(--vert); }
-    .jauge-seuil {
-      position: absolute; top: -6px; width: 2px; height: 24px; background: var(--encre);
-    }
-    .jauge-seuil span {
-      position: absolute; top: 25px; left: 50%; transform: translateX(-50%);
-      white-space: nowrap; font-family: var(--mono); font-size: .7rem; color: var(--encre-douce);
-    }
-    .lecture {
-      max-width: 620px; margin: 0 auto; font-size: .95rem; color: var(--encre);
-      text-align: center;
-    }
-    .mode {
-      margin: 12px auto 0; max-width: 620px; padding: 10px 12px;
-      border-radius: 10px; background: var(--jaune-clair); color: var(--jaune);
-      font-size: .86rem; text-align: center;
-    }
+    .jauge-seuil { position: absolute; top: -6px; width: 2px; height: 25px; background: var(--encre); }
+    .jauge-seuil span { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-family: var(--mono); font-size: .7rem; color: var(--encre-douce); }
+    .lecture { max-width: 620px; margin: 0 auto; font-size: .95rem; color: var(--encre); text-align: center; }
+    .mode { margin: 12px auto 0; max-width: 620px; padding: 10px 12px; border-radius: 10px; background: var(--jaune-clair); color: #6d4a00; font-size: .86rem; text-align: center; }
+    .mode b { color: var(--jaune); }
 
     /* --- Facteurs ------------------------------------------------------ */
-    .facteurs { margin-top: 18px; text-align: left; }
-    .facteurs h3 {
-      font-family: var(--serif); font-size: 1.2rem; text-align: center; margin: 0 0 2px;
-    }
+    .facteurs { margin-top: 20px; text-align: left; }
+    .facteurs h3 { font-family: var(--serif); font-size: 1.2rem; text-align: center; margin: 0 0 2px; }
     .facteurs .sous-titre { text-align: center; font-size: .82rem; color: var(--encre-douce); margin: 0 0 12px; }
-    .facteur { display: grid; grid-template-columns: 170px 1fr 62px; gap: 10px; align-items: center; margin: 7px 0; font-size: .86rem; }
+    .facteur { display: grid; grid-template-columns: 190px 1fr 96px; gap: 10px; align-items: center; margin: 8px 0; font-size: .86rem; }
     .facteur .nom { font-weight: 600; }
-    .facteur .piste { height: 10px; border-radius: 999px; background: #ece4d4; overflow: hidden; }
-    .facteur .piste span { display: block; height: 100%; border-radius: 999px; background: var(--orange); }
-    .facteur .poids { font-family: var(--mono); font-size: .8rem; text-align: right; color: var(--encre-douce); }
+    .facteur .piste { height: 11px; border-radius: 999px; background: #ece4d4; overflow: hidden; }
+    .facteur .piste span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f08c4b, var(--orange)); transition: width .5s ease-out; }
+    .facteur .poids { font-family: var(--mono); font-size: .78rem; text-align: right; color: var(--encre-douce); }
 
     /* --- Reponse assistant --------------------------------------------- */
-    .reponse {
-      margin-top: 14px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--bord);
-      background: #fffdf8; font-size: .92rem;
-    }
+    .reponse { margin-top: 14px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--bord); background: #fffdf8; font-size: .92rem; }
     .reponse.ok { border-left: 4px solid var(--vert); }
     .reponse.refus { border-left: 4px solid var(--jaune); background: var(--jaune-clair); }
     .reponse.erreur { border-left: 4px solid var(--rouge); background: var(--rouge-clair); }
     .reponse p { margin: 0 0 8px; white-space: pre-wrap; }
-    .source {
-      margin: 6px 0 0; font-size: .8rem; color: var(--encre-douce); text-align: center;
-    }
+    .source { margin: 6px 0 0; font-size: .8rem; color: var(--encre-douce); text-align: center; }
     .meta { margin-top: 8px; text-align: center; font-size: .78rem; color: var(--encre-douce); }
 
     /* --- Details techniques -------------------------------------------- */
     details { margin-top: 14px; border: 1px solid var(--bord); border-radius: 10px; background: #fffdf8; }
-    details summary {
-      cursor: pointer; padding: 10px 13px; font-weight: 600; font-size: .84rem;
-      color: var(--encre); list-style: none;
-    }
+    details summary { cursor: pointer; padding: 10px 13px; font-weight: 600; font-size: .84rem; color: var(--encre); list-style: none; }
     details summary::-webkit-details-marker { display: none; }
     details summary::before { content: "▸ "; color: var(--orange); font-weight: 700; }
     details[open] summary::before { content: "▾ "; }
-    pre {
-      margin: 0; padding: 13px 15px; background: #102132; color: #dbe7f2;
-      border-radius: 0 0 9px 9px; overflow: auto; font-size: .76rem;
-      font-family: var(--mono); max-height: 300px;
-    }
-    .pied {
-      text-align: center; margin-top: 26px; padding-top: 14px;
-      border-top: 1px dashed var(--bord); font-size: .78rem; color: var(--encre-douce);
-      letter-spacing: .03em;
-    }
-    .pied b { color: var(--encre); }
+    pre { margin: 0; padding: 13px 15px; background: #102132; color: #dbe7f2; border-radius: 0 0 9px 9px; overflow: auto; font-size: .76rem; font-family: var(--mono); max-height: 300px; }
 
-    @media (max-width: 860px) {
+    /* --- Reperes constructeur ------------------------------------------ */
+    .section-reperes { margin-top: 26px; }
+    .entete-section { text-align: center; max-width: 780px; margin: 0 auto 16px; }
+    .entete-section .kicker { font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--orange-2); }
+    .entete-section h2 { font-family: var(--serif); font-size: clamp(1.6rem, 3vw, 2.1rem); margin: 4px 0 6px; letter-spacing: -.01em; }
+    .entete-section p { margin: 0; color: var(--encre-douce); font-size: .93rem; }
+    .modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
+    .mode-carte {
+      background: var(--carte); border: 1px solid var(--bord); border-radius: 13px;
+      padding: 15px 14px 13px; text-align: center; box-shadow: 0 4px 14px rgba(19, 38, 58, .05);
+      transition: transform .18s, box-shadow .18s, border-color .18s;
+    }
+    .mode-carte:hover { transform: translateY(-3px); box-shadow: var(--ombre); border-color: #e7b08c; }
+    .mode-carte .code {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 48px; height: 28px; padding: 0 9px; border-radius: 7px;
+      font-family: var(--mono); font-size: .82rem; font-weight: 700; letter-spacing: .04em;
+      background: var(--encre); color: #fdf8ee;
+    }
+    .mode-carte:nth-child(1) .code { background: var(--orange); }
+    .mode-carte:nth-child(2) .code { background: #1f6e8c; }
+    .mode-carte:nth-child(3) .code { background: #6a4c93; }
+    .mode-carte:nth-child(4) .code { background: var(--rouge); }
+    .mode-carte:nth-child(5) .code { background: #5d6b78; }
+    .mode-carte h3 { font-family: var(--serif); font-size: 1.04rem; margin: 8px 0 4px; }
+    .mode-carte .regle { display: block; font-family: var(--mono); font-size: .76rem; color: var(--orange-2); background: var(--orange-clair); border-radius: 7px; padding: 5px 7px; margin: 6px 0 7px; line-height: 1.35; }
+    .mode-carte p { margin: 0; font-size: .82rem; color: var(--encre-douce); }
+
+    .tableau-normes { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; overflow: hidden; box-shadow: 0 6px 18px rgba(19, 38, 58, .05); }
+    .tableau-normes table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    .tableau-normes th { background: var(--encre); color: #fdf8ee; text-align: left; padding: 10px 14px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+    .tableau-normes td { padding: 9px 14px; border-top: 1px solid #ece3d2; vertical-align: top; }
+    .tableau-normes tr:nth-child(even) td { background: #fbf7ee; }
+    .tableau-normes td:first-child { font-weight: 650; }
+    .tableau-normes .mono { font-family: var(--mono); font-size: .8rem; }
+    .tableau-normes .zone { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .74rem; font-weight: 650; }
+    .tableau-normes .zone.ok { background: var(--vert-clair); color: var(--vert); }
+    .tableau-normes .zone.attention { background: var(--jaune-clair); color: var(--jaune); }
+    .tableau-normes .zone.risque { background: var(--rouge-clair); color: var(--rouge); }
+    .legende-tableau { text-align: center; font-size: .8rem; color: var(--encre-douce); margin: 10px 0 0; }
+
+    .pied { text-align: center; margin-top: 28px; padding-top: 16px; border-top: 1px dashed var(--bord); font-size: .8rem; color: var(--encre-douce); }
+    .pied b { color: var(--encre); }
+    .pied a { font-weight: 600; text-decoration: none; }
+    .pied a:hover { text-decoration: underline; }
+
+    /* --- Bandeau vivant (sante et compteurs en direct) ------------------ */
+    .bandeau-live {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 22px;
+      margin: -4px auto 18px; padding: 9px 16px; max-width: 980px;
+      background: rgba(255, 253, 248, .82); border: 1px solid var(--bord); border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(19, 38, 58, .05); font-size: .78rem; color: var(--encre-douce);
+      backdrop-filter: blur(4px);
+    }
+    .bandeau-live .live-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .bandeau-live .live-item b { font-family: var(--mono); color: var(--encre); font-size: .82rem; }
+    .bandeau-live .live-point { width: 8px; height: 8px; border-radius: 50%; background: #c8a24a; display: inline-block; }
+    .bandeau-live.en-ligne .live-point { background: #2f9e6b; animation: battement 1.8s infinite; }
+    .bandeau-live.hors-ligne .live-point { background: var(--rouge); }
+    .bandeau-live .live-sep { color: var(--bord); }
+    .bandeau-live .live-heure { font-family: var(--mono); font-size: .74rem; color: #7b8794; }
+
+    /* --- Comparateur de relevé (etape 2, toujours visible) -------------- */
+    .comparateur { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--bord); }
+    .comparateur h3 { font-family: var(--serif); font-size: 1.2rem; text-align: center; margin: 0 0 3px; }
+    .comparateur .sous-titre { text-align: center; font-size: .82rem; color: var(--encre-douce); margin: 0 0 12px; }
+    .compare-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+    .compare-table th { text-align: left; padding: 7px 10px; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--encre-douce); border-bottom: 1px solid var(--bord); }
+    .compare-table td { padding: 7px 10px; border-top: 1px solid #eee5d5; vertical-align: middle; }
+    .compare-table tr:first-child td { border-top: 0; }
+    .compare-table td:first-child { font-weight: 650; }
+    .compare-table .mono { font-family: var(--mono); font-size: .8rem; }
+    .compare-table .attendu { color: var(--encre-douce); font-family: var(--mono); font-size: .78rem; }
+    .etat { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: .73rem; font-weight: 650; white-space: nowrap; }
+    .etat.ok { background: var(--vert-clair); color: var(--vert); }
+    .etat.attention { background: var(--jaune-clair); color: var(--jaune); }
+    .etat.risque { background: var(--rouge-clair); color: var(--rouge); }
+    .etat.neutre { background: #ece5d8; color: var(--encre-douce); }
+    .regles { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
+    .regle-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--bord); background: #fbf7ee; color: #7b8794; font-size: .74rem; font-family: var(--mono); }
+    .regle-chip.active { background: var(--orange-clair); border-color: #e7a582; color: var(--orange-2); font-weight: 700; }
+    .regle-chip .rondin { width: 7px; height: 7px; border-radius: 50%; background: #c9bfae; display: inline-block; }
+    .regle-chip.active .rondin { background: var(--orange); }
+    .derive-live { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0 2px; }
+    .derive-pill { font-size: .76rem; padding: 5px 11px; border-radius: 9px; background: #fbf7ee; border: 1px solid var(--bord); color: var(--encre-douce); }
+    .derive-pill b { font-family: var(--mono); color: var(--encre); }
+    .derive-pill.alerte { background: var(--rouge-clair); border-color: #e9b5ae; color: var(--rouge); }
+    .derive-pill.alerte b { color: var(--rouge); }
+
+    @media (max-width: 980px) {
+      .modes { grid-template-columns: repeat(2, 1fr); }
       .grille-principale { grid-template-columns: 1fr; }
+      .hero-visuel { width: 240px; right: -60px; }
+      .hero-visuel2 { display: none; }
+    }
+    @media (max-width: 760px) {
+      .barre { padding: 10px 14px; flex-wrap: wrap; }
+      .marque span { display: none; }
       .etapes { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 520px) {
+      .fleche { display: none; }
+      .hero-stats { grid-template-columns: repeat(2, 1fr); }
+      .hero-stat:nth-child(2) { border-right: 0; }
+      .hero-stat:nth-child(1), .hero-stat:nth-child(2) { border-bottom: 1px solid rgba(255, 255, 255, .08); }
       .grille-champs { grid-template-columns: 1fr; }
-      .facteur { grid-template-columns: 120px 1fr 54px; font-size: .8rem; }
+      .facteur { grid-template-columns: 118px 1fr 80px; font-size: .8rem; }
+      .tableau-normes { overflow-x: auto; }
+      .tableau-normes table { min-width: 640px; }
     }
+    @media (max-width: 520px) { .modes { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <div class="enveloppe">
-    <header class="hero">
-      <div class="eyebrow">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.2-6 4 12 2.3-6H21"/></svg>
-        Maintenance prédictive · aide à la décision
-      </div>
-      <h1>PrediMaint <span style="color: var(--orange)">·</span> poste de quart</h1>
-      <p class="baseline">Évaluer en quelques secondes le risque de panne d'une machine,
-        <em>sans jamais décider à votre place.</em></p>
-      <div class="chips">
-        <span class="chip"><b>1</b> relevé de capteurs</span>
-        <span class="chip"><b>1</b> score de risque</span>
-        <span class="chip"><b>1</b> décision humaine</span>
-      </div>
-    </header>
+  <div class="ruban"></div>
+  <header class="barre">
+    <a class="marque" href="#top" aria-label="PrediMaint, poste de quart">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.2-6 4 12 2.3-6H21"/></svg>
+      PrediMaint <span>poste de quart</span>
+    </a>
+    <div class="barre-droite">
+      <span id="pastille-api" class="pastille attente"><span class="point"></span> Vérification de l'API…</span>
+      <a class="btn btn-orange btn-petit" href="http://localhost:8501" target="_blank" rel="noopener">Ouvrir la console complète <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
 
-    <div class="etapes">
-      <div class="etape"><span class="num">01</span><h3>Relever</h3>
-        <p>Températures, vitesse, couple et usure de l'outil décrivent le cycle en cours.</p></div>
-      <div class="etape"><span class="num">02</span><h3>Comparer</h3>
-        <p>Le modèle confronte ce relevé à 8 000 cycles déjà observés et estime la probabilité de panne.</p></div>
-      <div class="etape"><span class="num">03</span><h3>Décider</h3>
-        <p>Au-dessus du seuil, le responsable vérifie les causes probables et planifie l'intervention.</p></div>
+  <div class="enveloppe" id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <svg class="hero-visuel" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+        <circle cx="120" cy="120" r="96" stroke="#fffdf8" stroke-width="2" opacity=".5"/>
+        <circle cx="120" cy="120" r="78" stroke="#fffdf8" stroke-width="14" stroke-dasharray="330 490" stroke-linecap="round" transform="rotate(135 120 120)"/>
+        <circle cx="120" cy="120" r="78" stroke="#f08c4b" stroke-width="14" stroke-dasharray="150 490" stroke-linecap="round" transform="rotate(135 120 120)"/>
+        <line x1="120" y1="120" x2="168" y2="82" stroke="#fffdf8" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="120" cy="120" r="9" fill="#fffdf8"/>
+      </svg>
+      <svg class="hero-visuel2" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+        <circle cx="120" cy="120" r="96" stroke="#fffdf8" stroke-width="2" opacity=".5"/>
+        <circle cx="120" cy="120" r="78" stroke="#fffdf8" stroke-width="14" stroke-dasharray="330 490" stroke-linecap="round" transform="rotate(135 120 120)"/>
+        <line x1="120" y1="120" x2="168" y2="82" stroke="#fffdf8" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="120" cy="120" r="9" fill="#fffdf8"/>
+      </svg>
+      <div class="hero-contenu">
+        <div class="eyebrow">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.2-6 4 12 2.3-6H21"/></svg>
+          Maintenance prédictive · aide à la décision
+        </div>
+        <h1>Le risque de panne, <span class="surligne">en clair.</span></h1>
+        <p class="baseline">Saisissez les capteurs d'un cycle machine : PrediMaint estime la probabilité
+          de panne, montre ce qui pèse et vous oriente vers la bonne fiche. <em>La décision d'arrêt reste humaine.</em></p>
+        <div class="hero-actions">
+          <a class="btn btn-orange btn-large" href="http://localhost:8501" target="_blank" rel="noopener">Ouvrir la console complète <span aria-hidden="true">↗</span></a>
+          <a class="btn btn-fantome btn-large" href="#etape-1">Tester un relevé <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><b>10 000</b><span>cycles observés</span></div>
+        <div class="hero-stat"><b>3,4 %</b><span>de pannes réelles</span></div>
+        <div class="hero-stat"><b>27 %</b><span>seuil de décision</span></div>
+        <div class="hero-stat"><b>85 %</b><span>des pannes détectées</span></div>
+      </div>
+    </section>
+
+    <!-- Bandeau vivant : sante, compteurs et heure -->
+    <div class="bandeau-live" id="bandeau-live" role="status" aria-live="off">
+      <span class="live-item"><span class="live-point"></span> <span id="live-etat">Connexion à l'API…</span></span>
+      <span class="live-sep" aria-hidden="true">·</span>
+      <span class="live-item">Requêtes servies <b id="live-requetes">—</b></span>
+      <span class="live-sep" aria-hidden="true">·</span>
+      <span class="live-item">Latence moyenne <b id="live-latence">—</b></span>
+      <span class="live-sep" aria-hidden="true">·</span>
+      <span class="live-item">Erreurs serveur <b id="live-erreurs">—</b></span>
+      <span class="live-item live-heure" id="live-heure"></span>
     </div>
 
-    <div class="bandeau">
-      <span><strong>Deux interfaces, un même moteur.</strong> Ce poste de quart va à l'essentiel.</span>
-      <span class="sep">|</span>
-      <span>La <a href="http://localhost:8501" target="_blank" rel="noopener">console complète</a> ajoute incident, données et supervision.</span>
-      <span class="sep">|</span>
-      <a href="http://localhost:8000/docs" target="_blank" rel="noopener">Documentation API</a>
+    <!-- Parcours -->
+    <div class="etapes">
+      <div class="etape actif"><span class="num">01</span><h3>Relever</h3>
+        <p>Les capteurs du cycle : températures, vitesse, couple, usure.</p></div>
+      <div class="fleche" aria-hidden="true">→</div>
+      <div class="etape"><span class="num">02</span><h3>Comparer</h3>
+        <p>Plages usuelles, règles constructeur et 8 000 cycles d'entraînement.</p></div>
+      <div class="fleche" aria-hidden="true">→</div>
+      <div class="etape"><span class="num">03</span><h3>Décider</h3>
+        <p>Au-dessus du seuil, le responsable vérifie puis planifie l'intervention.</p></div>
     </div>
 
     <main class="grille-principale">
-      <!-- Colonne gauche : connexion et reperes -->
-      <div class="colonne">
-        <section class="carte">
+      <!-- Colonne gauche -->
+      <aside class="colonne">
+        <section class="carte" id="connexion">
           <div class="entete-carte">
             <div class="kicker">Accès</div>
-            <h2>Connexion</h2>
-            <p>Le poste de quart appelle l'API de prédiction. La clé identifie votre rôle.</p>
+            <h2>Se connecter</h2>
+            <p>Votre clé identifie votre rôle auprès de l'API. Sans clé valide, la prédiction et l'assistant restent verrouillés.</p>
+            <div class="filet"></div>
           </div>
-          <label for="api">URL de l'API</label>
-          <input id="api" value="http://localhost:8000">
-          <label for="cle">Clé API</label>
-          <input id="cle" type="password" placeholder="Clé technicien" autocomplete="off">
-          <div class="actions" style="justify-content:flex-start">
-            <button class="contour petit-bouton" type="button" id="cle-demo">Clé technicien de démo</button>
-            <button class="contour petit-bouton" type="button" id="cle-admin-demo">Clé admin de démo</button>
+          <label for="api">Adresse de l'API</label>
+          <input id="api" value="http://localhost:8000" autocomplete="off">
+          <label for="cle">Clé d'accès</label>
+          <input id="cle" type="password" placeholder="Votre clé technicien ou administrateur" autocomplete="off">
+          <div class="actions" style="margin-top:10px">
+            <button class="btn btn-contour" type="button" id="cle-demo">Clé technicien de démo</button>
+            <button class="btn btn-contour" type="button" id="cle-admin-demo">Clé admin de démo</button>
           </div>
           <div class="cles">
-            <strong>Clé technicien</strong> — prédire et interroger les fiches publiques.<br>
-            <strong>Clé administrateur</strong> — en plus : tarifs des pièces et réindexation.<br>
-            Démo : <code>changez-moi</code> · <code>changez-moi-admin</code>
+            <strong>Technicien</strong> — prédire, expliquer, interroger les fiches publiques.<br>
+            <strong>Administrateur</strong> — en plus : tarifs des pièces et réindexation (dans la console).<br>
+            Démo : technicien <code>technician321</code> · admin <code>admin321</code>
           </div>
-          <div class="actions" style="margin-top: 12px">
-            <button type="button" id="btn-sante">Tester la connexion</button>
+          <div class="actions" style="margin-top:12px">
+            <button class="btn btn-encre" type="button" id="btn-connexion">Se connecter</button>
+            <button class="btn btn-contour" type="button" id="btn-deconnexion" hidden>Se déconnecter</button>
           </div>
-          <div id="statut-sante" class="statut" role="status"></div>
-          <p class="note centre">Le navigateur envoie la clé dans l'en-tête <code>X-API-Key</code>.
-            Les appels cross-origin sont autorisés par le CORS de l'API.</p>
+          <div id="statut-connexion" class="statut-connexion" role="status">
+            <div class="role-carte">
+              <div class="role-titre">État : non connecté</div>
+              <span class="note">Choisissez une clé puis cliquez sur « Se connecter ».</span>
+            </div>
+          </div>
+          <details>
+            <summary>Détails techniques — rôles et en-tête HTTP</summary>
+            <p class="note" style="padding: 0 13px 12px">Le poste de quart envoie la clé dans l'en-tête <code>X-API-Key</code> à chaque appel.
+              Le rôle est lu via <code>GET /me</code> : <code>technicien</code> ou <code>admin</code>.
+              Le CORS de l'API autorise <code>http://localhost:5500</code> et <code>http://127.0.0.1:5500</code>.</p>
+          </details>
         </section>
 
         <section class="carte">
           <div class="entete-carte">
             <div class="kicker">Repères</div>
-            <h2>Comment lire le score ?</h2>
+            <h2>Lire le score</h2>
+            <div class="filet"></div>
+          </div>
+          <div class="jauge-guide" aria-hidden="true">
+            <div class="barre-zones"><div class="z-verte"></div><div class="z-ambre"></div><div class="z-rouge"></div></div>
+            <div class="legende"><span>0 %</span><span>13,5 %</span><span>27 %</span><span>100 %</span></div>
+          </div>
+          <div class="pastilles-zone">
+            <span class="pastille-zone verte">● Faible &lt; 13,5 %</span>
+            <span class="pastille-zone ambre">◆ Modéré 13,5–27 %</span>
+            <span class="pastille-zone rouge">▲ Élevé ≥ 27 %</span>
           </div>
           <p class="note" style="margin-top:0">
-            <strong>Probabilité de panne</strong> : ce que le modèle estime pour ce cycle,
-            entre 0 % et 100 %.<br><br>
-            <strong>Seuil de décision</strong> : au-delà, le cycle est signalé « à risque ».
-            Il est réglé pour ne rater aucune panne utile, quitte à déclencher quelques
-            vérifications inutiles.<br><br>
+            <strong>Probabilité de panne</strong> : ce que le modèle estime pour ce cycle.<br><br>
+            <strong>Seuil de décision (27 %)</strong> : au-delà, le cycle est signalé « à risque ».
+            Il est réglé pour ne rater aucune panne utile, quitte à déclencher quelques vérifications
+            inutiles. C'est pour cela qu'un relevé très dégradé grimpe vite à 80 % ou plus.<br><br>
             <strong>Piste de panne</strong> : un mode probable déduit des seuils constructeur
-            (usure, chaleur, surcharge…). Ce n'est pas une sortie du modèle, juste une aide
-            pour choisir la bonne fiche.
+            (usure, chaleur, surcharge…). Ce n'est pas une sortie du modèle : c'est une aide pour
+            choisir la bonne fiche.
           </p>
         </section>
-      </div>
 
-      <!-- Colonne droite : prediction et assistant -->
-      <div class="colonne">
-        <section class="carte">
+        <section class="carte carte-console">
           <div class="entete-carte">
-            <div class="kicker">Étape 1 · le relevé</div>
-            <h2>Prédiction de panne</h2>
-            <p>Recopiez les mesures affichées par la machine. Les valeurs proposées
-              correspondent à un cycle normal.</p>
+            <div class="kicker">Aller plus loin</div>
+            <h2>Deux interfaces, un même moteur</h2>
+            <div class="filet" style="background:#f08c4b"></div>
           </div>
+          <p class="note" style="margin-top:0; color:#c9d4df">
+            Ce <strong>poste de quart</strong> va à l'essentiel. La <strong>console de maintenance</strong>
+            ajoute le formulaire d'incident, l'aperçu des données AI4I, la supervision (santé, métriques,
+            dérive) et la réindexation réservée à l'administrateur.
+          </p>
+          <div class="actions" style="margin-top:14px">
+            <a class="btn btn-orange" href="http://localhost:8501" target="_blank" rel="noopener">Ouvrir la console complète <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="note centre" style="margin-top:10px"><a href="http://localhost:8000/docs" target="_blank" rel="noopener" style="color:#f6a877">Documentation technique de l'API</a></p>
+        </section>
+      </aside>
+
+      <!-- Colonne droite -->
+      <div class="colonne">
+        <!-- Etape 1 -->
+        <section class="carte etape-carte ancre" id="etape-1">
+          <div class="entete-carte">
+            <div class="badge-etape"><span class="rond">1</span> Étape 1 · le relevé</div>
+            <h2>Relever les capteurs</h2>
+            <p>Recopiez les mesures de la machine, ou partez d'un exemple guidé pour voir comment le score réagit.</p>
+          </div>
+          <div class="scenarios" role="group" aria-label="Exemples de relevé">
+            <button type="button" class="scenario actif" data-scenario="normal">Cycle normal</button>
+            <button type="button" class="scenario" data-scenario="twf">Outil usé (TWF)</button>
+            <button type="button" class="scenario" data-scenario="hdf">Dissipation thermique (HDF)</button>
+            <button type="button" class="scenario" data-scenario="pwf">Puissance hors plage (PWF)</button>
+            <button type="button" class="scenario" data-scenario="osf">Surcharge (OSF)</button>
+          </div>
+          <p class="scenario-aide" id="scenario-aide">Cycle sans anomalie : le score doit rester bas.</p>
+
           <div class="grille-champs">
             <div>
               <label for="type">Type de produit</label>
-              <select id="type"><option value="L">L — légère</option><option value="M" selected>M — moyenne</option><option value="H">H — haute</option></select>
+              <select id="type">
+                <option value="L">L — produit léger</option>
+                <option value="M" selected>M — produit moyen</option>
+                <option value="H">H — produit haut de gamme</option>
+              </select>
+              <span class="aide-champ">Gamme fabriquée pendant le cycle.</span>
             </div>
             <div>
               <label for="air">Température de l'air (K)</label>
-              <input id="air" type="number" step="0.1" value="298.1">
+              <input id="air" type="number" step="0.1" value="298.1" min="250" max="350">
+              <span class="aide-champ">Autour de 300 K en marche normale · plage 250–350 K.</span>
             </div>
             <div>
               <label for="proc">Température du process (K)</label>
-              <input id="proc" type="number" step="0.1" value="308.6">
+              <input id="proc" type="number" step="0.1" value="308.6" min="250" max="400">
+              <span class="aide-champ">Autour de 310 K en marche normale · plage 250–400 K.</span>
             </div>
             <div>
               <label for="rpm">Vitesse de rotation (tr/min)</label>
-              <input id="rpm" type="number" step="10" value="1551">
+              <input id="rpm" type="number" step="10" value="1551" min="0" max="10000">
+              <span class="aide-champ">Autour de 1 500 tr/min · plage 0–10 000.</span>
             </div>
             <div>
               <label for="couple">Couple (N·m)</label>
-              <input id="couple" type="number" step="0.1" value="42.8">
+              <input id="couple" type="number" step="0.1" value="42.8" min="0" max="500">
+              <span class="aide-champ">Autour de 40 N·m · plage 0–500.</span>
             </div>
             <div>
               <label for="usure">Usure de l'outil (min)</label>
-              <input id="usure" type="number" step="1" value="0">
+              <input id="usure" type="number" step="1" value="0" min="0" max="10000">
+              <span class="aide-champ">De 0 à ~250 min en usage réel · alerte dès 200 min.</span>
             </div>
           </div>
           <div class="actions">
-            <button id="btn-predire" type="button">Évaluer le risque de panne</button>
+            <button class="btn btn-orange btn-large" id="btn-predire" type="button">Évaluer le risque de panne</button>
+            <button class="btn btn-contour btn-petit" id="btn-reinitialiser" type="button">Réinitialiser</button>
           </div>
-          <div id="resultat" role="status"></div>
+          <p class="note centre" id="verrou-prediction" hidden>▲ Connectez-vous d'abord avec une clé valide pour lancer l'évaluation.</p>
+        </section>
+
+        <!-- Etape 2 -->
+        <section class="carte etape-carte ancre" id="etape-2">
+          <div class="entete-carte">
+            <div class="badge-etape"><span class="rond">2</span> Étape 2 · comparer</div>
+            <h2>Comparer et comprendre le score</h2>
+            <p>Le relevé est confronté aux plages usuelles et aux règles constructeur, puis au seuil de décision du modèle.</p>
+          </div>
+          <div id="resultat" role="status" aria-live="polite">
+            <div class="attente">
+              <strong>Le score s'affichera ici</strong>
+              Remplissez le relevé de l'étape 1, puis cliquez sur « Évaluer le risque de panne ».
+              <ul>
+                <li>la probabilité de panne et la jauge avec le seuil de 27 % ;</li>
+                <li>la lecture en clair : risque faible, modéré ou élevé ;</li>
+                <li>les trois variables qui pèsent le plus, et la piste de panne probable.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Comparateur en direct : les valeurs saisies face aux normes -->
+          <div class="comparateur" aria-live="polite">
+            <h3>Votre relevé face aux plages usuelles</h3>
+            <p class="sous-titre">Mise à jour à chaque saisie. C'est un repère métier (jeu AI4I), pas le score du modèle :
+              le modèle, lui, combine ces signaux à sa manière.</p>
+            <table class="compare-table">
+              <thead>
+                <tr><th>Capteur</th><th>Votre valeur</th><th>Plage usuelle</th><th>État</th></tr>
+              </thead>
+              <tbody id="compare-corps">
+                <tr><td>Température de l'air</td><td class="mono">—</td><td class="attendu">295 – 305 K</td><td><span class="etat neutre">—</span></td></tr>
+                <tr><td>Température du process</td><td class="mono">—</td><td class="attendu">306 – 314 K</td><td><span class="etat neutre">—</span></td></tr>
+                <tr><td>Vitesse de rotation</td><td class="mono">—</td><td class="attendu">1 168 – 2 886 tr/min</td><td><span class="etat neutre">—</span></td></tr>
+                <tr><td>Couple</td><td class="mono">—</td><td class="attendu">3,8 – 76,6 N·m</td><td><span class="etat neutre">—</span></td></tr>
+                <tr><td>Usure de l'outil</td><td class="mono">—</td><td class="attendu">0 – 253 min</td><td><span class="etat neutre">—</span></td></tr>
+              </tbody>
+            </table>
+            <div class="derive-live" id="derive-live">
+              <span class="derive-pill">Écart thermique : <b>—</b></span>
+              <span class="derive-pill">Puissance estimée : <b>—</b></span>
+              <span class="derive-pill">Usure × couple : <b>—</b></span>
+            </div>
+            <div class="regles" id="regles-constructeur" aria-label="Règles constructeur déclenchées par ce relevé">
+              <span class="regle-chip" data-regle="TWF"><span class="rondin"></span>TWF · usure ≥ 200 min</span>
+              <span class="regle-chip" data-regle="HDF"><span class="rondin"></span>HDF · écart &lt; 8,6 K et vitesse &lt; 1 380</span>
+              <span class="regle-chip" data-regle="PWF"><span class="rondin"></span>PWF · puissance hors 3 500–9 000 W</span>
+              <span class="regle-chip" data-regle="OSF"><span class="rondin"></span>OSF · usure × couple &gt; 11 000</span>
+            </div>
+            <p class="note centre" style="margin-top:8px" id="comparateur-note"></p>
+          </div>
+
           <details id="details-prediction" hidden>
             <summary>Détails techniques — réponse brute de l'API</summary>
             <pre id="sortie-prediction"></pre>
           </details>
         </section>
 
-        <section class="carte">
+        <!-- Etape 3 -->
+        <section class="carte etape-carte ancre" id="etape-3">
           <div class="entete-carte">
-            <div class="kicker">Étape 3 · agir</div>
-            <h2>Assistant maintenance</h2>
-            <p>Posez votre question : symptômes, procédure, pièces. Les réponses citent
-              toujours leurs sources.</p>
+            <div class="badge-etape"><span class="rond">3</span> Étape 3 · agir</div>
+            <h2>Que faire maintenant ?</h2>
+            <p>Interrogez les fiches de maintenance : symptômes, procédure, pièces. Les réponses citent toujours leurs sources.</p>
+          </div>
+          <div class="scenarios" role="group" aria-label="Questions d'exemple">
+            <button type="button" class="scenario" data-question="Que faire si l'usure de l'outil dépasse 200 minutes ?">Usure &gt; 200 min</button>
+            <button type="button" class="scenario" data-question="Comment réagir en cas de surchauffe et de dissipation thermique insuffisante ?">Surchauffe / HDF</button>
+            <button type="button" class="scenario" data-question="Combien coûte un roulement 6205 ?">Prix d'un roulement (admin)</button>
           </div>
           <label for="question">Votre question</label>
           <textarea id="question" rows="2">Que faire si l'usure de l'outil dépasse 200 minutes ?</textarea>
@@ -431,26 +743,153 @@
             </div>
           </div>
           <div class="actions">
-            <button id="btn-assistant" type="button">Interroger les fiches</button>
+            <button class="btn btn-encre btn-large" id="btn-assistant" type="button">Interroger les fiches</button>
           </div>
-          <div id="reponse-assistant" role="status"></div>
+          <div id="reponse-assistant" role="status" aria-live="polite"></div>
           <details id="details-assistant" hidden>
             <summary>Détails techniques — réponse brute de l'API</summary>
             <pre id="sortie-assistant"></pre>
           </details>
-          <p class="note centre">Sans clé administrateur, les fiches réservées (tarifs) ne sont
-            jamais renvoyées. Sans source assez proche, l'assistant refuse de répondre.</p>
+          <p class="note centre">Sans clé administrateur, la fiche tarifaire n'est jamais renvoyée : l'assistant
+            refuse de répondre plutôt que d'inventer. Sans source assez proche, il refuse aussi.</p>
         </section>
       </div>
     </main>
 
+    <!-- Reperes constructeur -->
+    <section class="section-reperes" id="reperes">
+      <div class="entete-section">
+        <div class="kicker">Repères métier</div>
+        <h2>Pourquoi le risque monte : cinq mécanismes de panne</h2>
+        <p>Dans le jeu réel AI4I, seuls 3,4 % des cycles tombent en panne : un relevé ordinaire donne donc
+          un score proche de 0. Le score grimpe dès qu'un relevé se rapproche d'un de ces cinq motifs.
+          Ces règles servent à <strong>lire un score</strong> et à choisir la bonne fiche ; le modèle, lui, apprend seul.</p>
+      </div>
+      <div class="modes">
+        <article class="mode-carte">
+          <span class="code">TWF</span>
+          <h3>Usure de l'outil</h3>
+          <span class="regle">Usure ≥ 200 min</span>
+          <p>L'outil arrive en fin de vie : surface dégradée, bruit de coupe, vibrations. Changer l'outil et remettre le compteur à zéro.</p>
+        </article>
+        <article class="mode-carte">
+          <span class="code">HDF</span>
+          <h3>Dissipation thermique</h3>
+          <span class="regle">Écart process − air &lt; 8,6 K<br>et vitesse &lt; 1 380 tr/min</span>
+          <p>La chaleur ne s'évacue pas : la machine tourne trop lentement avec un écart thermique trop faible. Vérifier refroidissement et ventilation.</p>
+        </article>
+        <article class="mode-carte">
+          <span class="code">PWF</span>
+          <h3>Puissance hors plage</h3>
+          <span class="regle">&lt; 3 500 W ou &gt; 9 000 W<br><span style="font-weight:400">(couple × vitesse angulaire)</span></span>
+          <p>Le moteur travaille trop peu ou trop fort pour la gamme. Contrôler le variateur, la charge et la mécanique.</p>
+        </article>
+        <article class="mode-carte">
+          <span class="code">OSF</span>
+          <h3>Surcharge mécanique</h3>
+          <span class="regle">Usure × couple &gt; 11 000</span>
+          <p>Un outil usé associé à un couple élevé dépasse la limite de charge. Réduire la charge et vérifier l'outil.</p>
+        </article>
+        <article class="mode-carte">
+          <span class="code">RNF</span>
+          <h3>Panne aléatoire</h3>
+          <span class="regle">≈ 0,1 % des cycles</span>
+          <p>Aucun capteur ne l'annonce : c'est le résidu imprévisible. Seule la maintenance préventive régulière limite son impact.</p>
+        </article>
+      </div>
+
+      <div class="tableau-normes">
+        <table>
+          <thead>
+            <tr>
+              <th>Capteur</th>
+              <th>Valeurs usuelles (AI4I)</th>
+              <th>Moyenne</th>
+              <th>Ce qui fait monter le risque</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Température de l'air</td>
+              <td class="mono">295 – 305 K</td>
+              <td class="mono">300 K</td>
+              <td><span class="zone attention">Contexte</span> Sert surtout à calculer l'écart thermique avec le process.</td>
+            </tr>
+            <tr>
+              <td>Température du process</td>
+              <td class="mono">306 – 314 K</td>
+              <td class="mono">310 K</td>
+              <td><span class="zone risque">Alerte</span> Un écart process − air inférieur à 8,6 K avec une vitesse basse oriente vers HDF.</td>
+            </tr>
+            <tr>
+              <td>Vitesse de rotation</td>
+              <td class="mono">1 168 – 2 886 tr/min</td>
+              <td class="mono">1 539 tr/min</td>
+              <td><span class="zone risque">Alerte</span> Sous 1 380 tr/min avec un faible écart thermique : HDF. Elle pèse aussi dans la puissance.</td>
+            </tr>
+            <tr>
+              <td>Couple</td>
+              <td class="mono">3,8 – 76,6 N·m</td>
+              <td class="mono">40 N·m</td>
+              <td><span class="zone risque">Alerte</span> Un couple élevé avec une usure forte déclenche OSF ; un couple extrême sort la puissance de sa plage (PWF).</td>
+            </tr>
+            <tr>
+              <td>Usure de l'outil</td>
+              <td class="mono">0 – 253 min</td>
+              <td class="mono">108 min</td>
+              <td><span class="zone risque">Alerte</span> Dès 200 min : TWF. Multipliée par le couple, elle dépasse 11 000 et oriente vers OSF.</td>
+            </tr>
+            <tr>
+              <td>Puissance (calculée)</td>
+              <td class="mono">3 500 – 9 000 W</td>
+              <td class="mono">≈ 6 400 W</td>
+              <td><span class="zone risque">Alerte</span> En dessous de 3 500 W ou au-dessus de 9 000 W : PWF. C'est couple × vitesse × 2π / 60.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="legende-tableau"><span class="zone ok">Vert</span> zone normale · <span class="zone attention">Ambre</span> à surveiller · <span class="zone risque">Rouge</span> signal d'alerte constructeur.
+        Le score du modèle reste une probabilité, pas une certitude : le responsable de maintenance garde le dernier mot.</p>
+    </section>
+
     <footer class="pied">
-      <b>PrediMaint 1.0.0</b> · Projet académique · Aide à la décision : aucun arrêt n'est déclenché automatiquement.
+      <b>PrediMaint 1.0.0</b> · poste de quart · Projet académique · Aide à la décision : aucun arrêt n'est déclenché automatiquement.<br>
+      <a href="http://localhost:8501" target="_blank" rel="noopener">Console complète</a> ·
+      <a href="http://localhost:8000/docs" target="_blank" rel="noopener">Documentation API</a>
     </footer>
   </div>
 
   <script>
     const $ = (id) => document.getElementById(id);
+    const CONSOLE_URL = "http://localhost:8501";
+
+    const CHAMPS = {
+      product_type: { nom: "Type de produit", unite: "", plage: "L, M ou H" },
+      air_temperature_k: { nom: "Température de l'air", unite: " K", plage: "250 à 350 K" },
+      process_temperature_k: { nom: "Température du process", unite: " K", plage: "250 à 400 K" },
+      rotational_speed_rpm: { nom: "Vitesse de rotation", unite: " tr/min", plage: "0 à 10 000 tr/min" },
+      torque_nm: { nom: "Couple", unite: " N·m", plage: "0 à 500 N·m" },
+      tool_wear_min: { nom: "Usure de l'outil", unite: " min", plage: "0 à 10 000 min" },
+      question: { nom: "Question", unite: "", plage: "3 caractères minimum" },
+      message: { nom: "Message", unite: "", plage: "3 caractères minimum" },
+    };
+
+    const BORNES = {
+      air: { nom: "Température de l'air", min: 250, max: 350, unite: " K", plage: "250 à 350 K" },
+      proc: { nom: "Température du process", min: 250, max: 400, unite: " K", plage: "250 à 400 K" },
+      rpm: { nom: "Vitesse de rotation", min: 0, max: 10000, unite: " tr/min", plage: "0 à 10 000 tr/min" },
+      couple: { nom: "Couple", min: 0, max: 500, unite: " N·m", plage: "0 à 500 N·m" },
+      usure: { nom: "Usure de l'outil", min: 0, max: 10000, unite: " min", plage: "0 à 10 000 min" },
+    };
+
+    const NIVEAUX = {
+      low: { classe: "faible", libelle: "Risque faible", symbole: "●",
+        lecture: "Ce relevé reste dans la zone normale : aucune action particulière n'est nécessaire pour ce cycle." },
+      medium: { classe: "moyen", libelle: "Risque modéré", symbole: "◆",
+        lecture: "Risque intermédiaire : ce relevé mérite un coup d'œil sans arrêt automatique. Surveillez l'évolution des capteurs au prochain cycle." },
+      high: { classe: "eleve", libelle: "Risque élevé", symbole: "▲",
+        lecture: "Le modèle estime que ce cycle ressemble à ceux qui ont fini en panne. Vérifiez les points ci-dessous, puis confirmez — ou non — l'arrêt préventif avec le responsable de maintenance." },
+    };
 
     const FACTEURS_FR = {
       air_temperature_k: "Température de l'air",
@@ -465,15 +904,6 @@
       type_H: "Produit type H",
     };
 
-    const NIVEAUX = {
-      low: { classe: "faible", libelle: "Risque faible", symbole: "●",
-        lecture: "Ce relevé reste dans la zone normale : aucune action particulière n'est nécessaire pour ce cycle." },
-      medium: { classe: "moyen", libelle: "Risque modéré", symbole: "◆",
-        lecture: "Risque intermédiaire : ce relevé mérite un coup d'œil sans arrêt automatique. Surveillez l'évolution des capteurs au prochain cycle." },
-      high: { classe: "eleve", libelle: "Risque élevé", symbole: "▲",
-        lecture: "Le modèle estime que ce cycle ressemble à ceux qui ont fini en panne. Vérifiez les points ci-dessous, puis confirmez — ou non — l'arrêt préventif avec le responsable de maintenance." },
-    };
-
     const MODES_FR = {
       TWF: "usure de l'outil",
       HDF: "dissipation thermique insuffisante",
@@ -482,38 +912,104 @@
       RNF: "panne aléatoire",
     };
 
-    function entetes() {
-      return { "Content-Type": "application/json", "X-API-Key": $("cle").value };
-    }
+    const SCENARIOS = {
+      normal: { type: "M", air: 298.1, proc: 308.6, rpm: 1551, couple: 42.8, usure: 0,
+        aide: "Cycle sans anomalie : le score doit rester bas (risque faible)." },
+      twf: { type: "M", air: 298.1, proc: 308.6, rpm: 1400, couple: 45, usure: 240,
+        aide: "Outil usé au-delà de 200 min : le modèle et la règle TWF sonnent l'alerte." },
+      hdf: { type: "M", air: 302, proc: 307, rpm: 1250, couple: 55, usure: 40,
+        aide: "Écart thermique de 5 K (< 8,6) et vitesse basse (1 250 < 1 380) : piste HDF." },
+      pwf: { type: "H", air: 300, proc: 310, rpm: 2700, couple: 12, usure: 10,
+        aide: "Puissance ≈ 3 393 W (< 3 500) : le moteur travaille hors plage (PWF)." },
+      osf: { type: "M", air: 300, proc: 310, rpm: 1200, couple: 60, usure: 190,
+        aide: "Usure × couple = 11 400 (> 11 000) : surcharge mécanique (OSF)." },
+    };
 
-    function url(chemin) {
-      return $("api").value.replace(/\/$/, "") + chemin;
-    }
-
-    function messageErreur(statut, corps) {
-      if (statut === 401) return "Clé absente ou incorrecte : vérifiez la clé API ci-contre.";
-      if (statut === 403) return "Cette clé n'a pas les droits suffisants : un rôle administrateur est requis.";
-      if (statut === 503) return "Service momentanément indisponible : le modèle ou le LLM local n'est pas chargé.";
-      if (corps && corps.detail) {
-        return typeof corps.detail === "string" ? corps.detail : JSON.stringify(corps.detail);
-      }
-      return "Erreur HTTP " + statut;
-    }
-
-    async function appel(chemin, charge) {
-      const options = { method: charge === undefined ? "GET" : "POST", headers: entetes() };
-      if (charge !== undefined) options.body = JSON.stringify(charge);
-      const reponse = await fetch(url(chemin), options);
-      const corps = await reponse.json().catch(() => ({}));
-      if (!reponse.ok) throw new Error(messageErreur(reponse.status, corps));
-      return corps;
-    }
+    /* --- Etat de connexion --------------------------------------------- */
+    let session = null; // { nom, role, cle }
 
     function element(balise, classe, texte) {
       const noeud = document.createElement(balise);
       if (classe) noeud.className = classe;
       if (texte !== undefined) noeud.textContent = texte;
       return noeud;
+    }
+
+    function nombre(valeur) {
+      if (typeof valeur === "number" && Number.isInteger(valeur)) return String(valeur);
+      return String(valeur);
+    }
+
+    function formaterDetail(detail) {
+      if (typeof detail === "string") return detail;
+      if (!Array.isArray(detail)) return typeof detail === "object" && detail ? JSON.stringify(detail) : String(detail);
+      const messages = [];
+      detail.forEach((item) => {
+        if (!item || typeof item !== "object") { messages.push(String(item)); return; }
+        const loc = (item.loc || []).filter((x) => !["body", "query", "path"].includes(x));
+        const champ = loc.length ? String(loc[loc.length - 1]) : "";
+        const infos = CHAMPS[champ] || { nom: champ || "Requête", unite: "", plage: "" };
+        const type = item.type || "";
+        const ctx = item.ctx || {};
+        const val = item.input;
+        let phrase;
+        if (type === "less_than_equal" || type === "less_than") {
+          const borne = ctx.le !== undefined ? ctx.le : ctx.lt;
+          phrase = infos.nom + " : " + nombre(val) + infos.unite + " dépasse le maximum autorisé (" + nombre(borne) + infos.unite + ").";
+          if (infos.plage) phrase += " Plage acceptée : " + infos.plage + ".";
+        } else if (type === "greater_than_equal" || type === "greater_than") {
+          const borne = ctx.ge !== undefined ? ctx.ge : ctx.gt;
+          phrase = infos.nom + " : " + nombre(val) + infos.unite + " est sous le minimum autorisé (" + nombre(borne) + infos.unite + ").";
+          if (infos.plage) phrase += " Plage acceptée : " + infos.plage + ".";
+        } else if (type === "missing") {
+          phrase = infos.nom + " : valeur obligatoire manquante.";
+          if (infos.plage) phrase += " Plage acceptée : " + infos.plage + ".";
+        } else if (type === "literal_error" || type === "enum") {
+          phrase = infos.nom + " : valeur non reconnue. Attendu : " + (infos.plage || "une valeur valide") + ".";
+        } else if (type === "string_too_short" || type === "too_short") {
+          phrase = infos.nom + " : trop court (minimum " + (ctx.min_length || 1) + " caractères).";
+        } else if (type === "string_too_long" || type === "too_long") {
+          phrase = infos.nom + " : trop long (maximum " + (ctx.max_length || "?") + " caractères).";
+        } else if (["float_parsing", "float_type", "int_parsing", "int_type", "bool_parsing", "bool_type"].includes(type)) {
+          phrase = infos.nom + " : une valeur numérique est attendue (reçu : " + nombre(val) + ").";
+        } else {
+          phrase = infos.nom + " : valeur invalide.";
+        }
+        if (!messages.includes(phrase)) messages.push(phrase);
+      });
+      return messages.join(" ") || "Requête invalide.";
+    }
+
+    function messageErreur(statut, corps) {
+      const detail = corps && corps.detail !== undefined ? corps.detail : null;
+      if (statut === 401) return "Clé absente ou incorrecte : vérifiez la clé d'accès et réessayez.";
+      if (statut === 403) return "Cette clé n'a pas les droits suffisants : un rôle administrateur est requis pour cette action.";
+      if (statut === 429) return typeof detail === "string" ? detail : "Trop de requêtes : patientez une minute avant de réessayer.";
+      if (statut === 503) return "Service momentanément indisponible : le modèle ou le LLM local n'est pas chargé.";
+      if (detail !== null) return formaterDetail(detail);
+      return "Erreur HTTP " + statut + " : le serveur n'a pas pu traiter la demande.";
+    }
+
+    function url(chemin) {
+      return $("api").value.trim().replace(/\/$/, "") + chemin;
+    }
+
+    async function appel(chemin, charge, options) {
+      const opts = options || {};
+      const entetes = { "Content-Type": "application/json" };
+      if (opts.cle !== undefined) entetes["X-API-Key"] = opts.cle;
+      else if (session) entetes["X-API-Key"] = session.cle;
+      const init = { method: charge === undefined ? "GET" : "POST", headers: entetes };
+      if (charge !== undefined) init.body = JSON.stringify(charge);
+      let reponse;
+      try {
+        reponse = await fetch(url(chemin), init);
+      } catch (erreur) {
+        throw new Error("API injoignable à l'adresse " + url("") + ". Vérifiez que l'API est démarrée.");
+      }
+      const corps = await reponse.json().catch(() => ({}));
+      if (!reponse.ok) throw new Error(messageErreur(reponse.status, corps));
+      return corps;
     }
 
     function afficherMessage(zone, classe, texte) {
@@ -523,45 +1019,337 @@
       zone.appendChild(bloc);
     }
 
-    /* --- Connexion ------------------------------------------------------ */
-    $("cle-demo").addEventListener("click", () => { $("cle").value = "changez-moi"; });
-    $("cle-admin-demo").addEventListener("click", () => { $("cle").value = "changez-moi-admin"; });
-
-    $("btn-sante").addEventListener("click", async () => {
-      const statut = $("statut-sante");
-      statut.className = "statut";
-      statut.textContent = "Vérification…";
+    /* --- Sante de l'API et compteurs en direct -------------------------- */
+    function heureLocale() {
       try {
-        const sante = await appel("/health");
-        statut.className = "statut ok";
-        statut.textContent = "● API joignable · " +
-          (sante.model_loaded ? "modèle chargé" : "modèle absent") +
-          " · version " + (sante.version || "?");
+        return new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       } catch (erreur) {
-        statut.className = "statut ko";
-        statut.textContent = "▲ " + erreur.message;
+        return "";
       }
+    }
+
+    function formaterEntier(valeur) {
+      const n = Number(valeur);
+      if (!Number.isFinite(n)) return "—";
+      return Math.round(n).toLocaleString("fr-FR");
+    }
+
+    let dernieresStats = null;
+
+    async function verifierSante() {
+      const pastille = $("pastille-api");
+      const bandeau = $("bandeau-live");
+      try {
+        const sante = await appel("/health", undefined, { cle: "" });
+        const etat = sante.model_loaded ? "modèle chargé" : "modèle absent";
+        pastille.className = "pastille en-ligne";
+        pastille.innerHTML = '<span class="point"></span> API en ligne · ' + etat + " · v" + (sante.version || "?");
+        bandeau.className = "bandeau-live en-ligne";
+        $("live-etat").textContent = "API en ligne · " + etat + " · version " + (sante.version || "?");
+        try {
+          const stats = await appel("/stats", undefined, { cle: "" });
+          dernieresStats = stats;
+          $("live-requetes").textContent = formaterEntier(stats.requests);
+          const latence = Number(stats.mean_latency_ms);
+          $("live-latence").textContent = (Number.isFinite(latence) ? latence.toFixed(1).replace(".", ",") : "—") + " ms";
+          $("live-erreurs").textContent = formaterEntier(stats.errors);
+        } catch (erreurStats) {
+          // Le bandeau de sante reste valable meme si /stats echoue.
+        }
+      } catch (erreur) {
+        pastille.className = "pastille hors-ligne";
+        pastille.innerHTML = '<span class="point"></span> API hors ligne';
+        bandeau.className = "bandeau-live hors-ligne";
+        $("live-etat").textContent = "API hors ligne à " + $("api").value.trim();
+      }
+      $("live-heure").textContent = heureLocale();
+    }
+
+    /* --- Comparateur en direct : releve face aux plages usuelles -------- */
+    const PLAGES = {
+      air: { min: 295, max: 305, unite: " K", dec: 1, plage: "295 – 305 K" },
+      proc: { min: 306, max: 314, unite: " K", dec: 1, plage: "306 – 314 K" },
+      rpm: { min: 1168, max: 2886, unite: " tr/min", dec: 0, plage: "1 168 – 2 886 tr/min" },
+      couple: { min: 3.8, max: 76.6, unite: " N·m", dec: 1, plage: "3,8 – 76,6 N·m" },
+      usure: { min: 0, max: 253, unite: " min", dec: 0, plage: "0 – 253 min" },
+    };
+    const ORDRE_CAPTEURS = ["air", "proc", "rpm", "couple", "usure"];
+
+    function lireValeur(id) {
+      const brut = $(id).value.trim().replace(",", ".");
+      const valeur = Number(brut);
+      return brut !== "" && Number.isFinite(valeur) ? valeur : null;
+    }
+
+    function formaterValeur(valeur, infos) {
+      if (valeur === null) return "—";
+      const texte = infos.dec === 0 ? formaterEntier(valeur) : valeur.toFixed(infos.dec).replace(".", ",");
+      return texte + infos.unite;
+    }
+
+    function etatCapteur(id, valeur) {
+      if (valeur === null) return { classe: "neutre", texte: "En attente" };
+      const bornes = BORNES[id];
+      if (valeur < bornes.min || valeur > bornes.max) return { classe: "risque", texte: "Hors plage API" };
+      if (id === "usure" && valeur >= 200) return { classe: "risque", texte: "Usure critique (≥ 200)" };
+      const plage = PLAGES[id];
+      if (valeur >= plage.min && valeur <= plage.max) return { classe: "ok", texte: "Dans la plage" };
+      return { classe: "attention", texte: "À surveiller" };
+    }
+
+    function majPill(index, libelle, valeurTexte, alerte) {
+      const pills = document.querySelectorAll("#derive-live .derive-pill");
+      const pill = pills[index];
+      if (!pill) return;
+      pill.className = "derive-pill" + (alerte ? " alerte" : "");
+      pill.replaceChildren(document.createTextNode(libelle + " : "));
+      pill.appendChild(element("b", "", valeurTexte));
+    }
+
+    function mettreAJourComparateur() {
+      const corps = $("compare-corps");
+      if (!corps) return;
+      const lignes = corps.querySelectorAll("tr");
+      const valeurs = {};
+
+      ORDRE_CAPTEURS.forEach((id, index) => {
+        const valeur = lireValeur(id);
+        valeurs[id] = valeur;
+        const ligne = lignes[index];
+        if (!ligne) return;
+        const cellules = ligne.querySelectorAll("td");
+        const infos = PLAGES[id];
+        if (cellules[1]) cellules[1].textContent = formaterValeur(valeur, infos);
+        if (cellules[3]) {
+          const etat = etatCapteur(id, valeur);
+          cellules[3].replaceChildren(element("span", "etat " + etat.classe, etat.texte));
+        }
+      });
+
+      const air = valeurs.air;
+      const proc = valeurs.proc;
+      const rpm = valeurs.rpm;
+      const couple = valeurs.couple;
+      const usure = valeurs.usure;
+      const complet = [air, proc, rpm, couple, usure].every((v) => v !== null);
+
+      let ecart = null;
+      let puissance = null;
+      let usureCouple = null;
+      if (air !== null && proc !== null) ecart = proc - air;
+      if (rpm !== null && couple !== null) puissance = couple * rpm * (2 * Math.PI / 60);
+      if (usure !== null && couple !== null) usureCouple = usure * couple;
+
+      majPill(0, "Écart thermique", ecart === null ? "—" : ecart.toFixed(1).replace(".", ",") + " K",
+        ecart !== null && ecart < 8.6);
+      majPill(1, "Puissance estimée", puissance === null ? "—" : formaterEntier(puissance) + " W",
+        puissance !== null && (puissance < 3500 || puissance > 9000));
+      majPill(2, "Usure × couple", usureCouple === null ? "—" : formaterEntier(usureCouple),
+        usureCouple !== null && usureCouple > 11000);
+
+      const regles = {
+        TWF: usure !== null && usure >= 200,
+        HDF: ecart !== null && rpm !== null && ecart < 8.6 && rpm < 1380,
+        PWF: puissance !== null && (puissance < 3500 || puissance > 9000),
+        OSF: usureCouple !== null && usureCouple > 11000,
+      };
+      document.querySelectorAll("#regles-constructeur .regle-chip").forEach((chip) => {
+        const active = Boolean(regles[chip.dataset.regle]);
+        chip.classList.toggle("active", active);
+      });
+
+      const actives = Object.keys(regles).filter((code) => regles[code]);
+      const note = $("comparateur-note");
+      if (!complet) {
+        note.textContent = "Complétez les six champs pour voir tous les repères.";
+      } else if (actives.length) {
+        note.textContent = "Règles constructeur déclenchées : " + actives.join(", ") +
+          ". Le modèle peut aussi s'appuyer sur d'autres combinaisons : le score reste une probabilité.";
+      } else {
+        note.textContent = "Aucune règle constructeur déclenchée : le relevé reste dans les plages usuelles.";
+      }
+    }
+
+    /* --- Connexion et roles -------------------------------------------- */
+    function reinitialiserSession() {
+      session = null;
+      $("btn-deconnexion").hidden = true;
+      $("verrou-prediction").hidden = true;
+    }
+
+    function afficherRole(role, nom) {
+      const zone = $("statut-connexion");
+      zone.replaceChildren();
+      const admin = role === "admin";
+      const bloc = element("div", "role-carte " + (admin ? "admin" : "ok"));
+      const titre = element("div", "role-titre");
+      titre.appendChild(element("span", "", (admin ? "▲ Administrateur" : "● Technicien") + " · " + nom));
+      titre.appendChild(element("span", "etiquette", admin ? "Accès complet" : "Accès standard"));
+      bloc.appendChild(titre);
+      if (admin) {
+        bloc.appendChild(element("div", "", "Votre clé ouvre toutes les portes de la console :"));
+        const liste = element("ul");
+        ["Prédire et expliquer le risque de panne", "Interroger toutes les fiches, tarifs des pièces compris", "Réindexer le corpus documentaire (console)"].forEach((texte) => liste.appendChild(element("li", "", texte)));
+        bloc.appendChild(liste);
+      } else {
+        bloc.appendChild(element("div", "", "Votre clé donne accès à :"));
+        const liste = element("ul");
+        ["Prédire et expliquer le risque de panne", "Interroger les fiches publiques (usure, thermique, puissance, surcharge)", "Signaler un incident (console)"].forEach((texte) => liste.appendChild(element("li", "", texte)));
+        bloc.appendChild(liste);
+        bloc.appendChild(element("div", "", "Accès administrateur : non accordé (tarifs et réindexation refusés)."));
+      }
+      zone.appendChild(bloc);
+    }
+
+    function afficherErreurConnexion(message) {
+      const zone = $("statut-connexion");
+      zone.replaceChildren();
+      const bloc = element("div", "role-carte erreur");
+      const titre = element("div", "role-titre");
+      titre.appendChild(element("span", "", "▲ Connexion refusée"));
+      bloc.appendChild(titre);
+      bloc.appendChild(element("div", "", message));
+      zone.appendChild(bloc);
+    }
+
+    async function connecter() {
+      const cle = $("cle").value.trim();
+      const api = $("api").value.trim();
+      if (!cle) {
+        afficherErreurConnexion("Saisissez une clé d'accès (technicien ou administrateur).");
+        return;
+      }
+      if (!api) {
+        afficherErreurConnexion("Indiquez l'adresse de l'API, par exemple http://localhost:8000.");
+        return;
+      }
+      const bouton = $("btn-connexion");
+      bouton.disabled = true;
+      bouton.textContent = "Connexion…";
+      try {
+        const moi = await appel("/me", undefined, { cle });
+        session = { nom: moi.nom, role: moi.role, cle: cle };
+        afficherRole(moi.role, moi.nom);
+        $("btn-deconnexion").hidden = false;
+        $("verrou-prediction").hidden = true;
+        verifierSante();
+      } catch (erreur) {
+        reinitialiserSession();
+        afficherErreurConnexion(erreur.message);
+        const zone = $("resultat");
+        if (zone.querySelector(".attente") === null) {
+          // On laisse le dernier resultat visible, mais la session est bien fermee.
+        }
+      } finally {
+        bouton.disabled = false;
+        bouton.textContent = "Se connecter";
+      }
+    }
+
+    $("btn-connexion").addEventListener("click", connecter);
+    $("cle").addEventListener("keydown", (evenement) => { if (evenement.key === "Enter") connecter(); });
+    $("btn-deconnexion").addEventListener("click", () => {
+      reinitialiserSession();
+      $("cle").value = "";
+      const zone = $("statut-connexion");
+      zone.replaceChildren();
+      const bloc = element("div", "role-carte");
+      const titre = element("div", "role-titre");
+      titre.appendChild(element("span", "", "État : non connecté"));
+      bloc.appendChild(titre);
+      bloc.appendChild(element("span", "note", "Choisissez une clé puis cliquez sur « Se connecter »."));
+      zone.appendChild(bloc);
     });
+    $("cle-demo").addEventListener("click", () => { $("cle").value = "technician321"; connecter(); });
+    $("cle-admin-demo").addEventListener("click", () => { $("cle").value = "admin321"; connecter(); });
+
+    function exigerSession(zoneErreur) {
+      if (session) return true;
+      if (zoneErreur) afficherMessage(zoneErreur, "erreur", "Connectez-vous d'abord avec une clé valide dans la carte « Se connecter ».");
+      $("verrou-prediction").hidden = false;
+      $("connexion").scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    }
+
+    /* --- Scenarios de relevé ------------------------------------------- */
+    function appliquerScenario(nom) {
+      const scenario = SCENARIOS[nom];
+      if (!scenario) return;
+      $("type").value = scenario.type;
+      $("air").value = scenario.air;
+      $("proc").value = scenario.proc;
+      $("rpm").value = scenario.rpm;
+      $("couple").value = scenario.couple;
+      $("usure").value = scenario.usure;
+      $("scenario-aide").textContent = scenario.aide;
+      document.querySelectorAll("[data-scenario]").forEach((bouton) => {
+        bouton.classList.toggle("actif", bouton.dataset.scenario === nom);
+      });
+      mettreAJourComparateur();
+    }
+
+    document.querySelectorAll("[data-scenario]").forEach((bouton) => {
+      bouton.addEventListener("click", () => appliquerScenario(bouton.dataset.scenario));
+    });
+    $("btn-reinitialiser").addEventListener("click", () => {
+      appliquerScenario("normal");
+      $("resultat").replaceChildren();
+      const attente = document.createElement("div");
+      attente.className = "attente";
+      attente.innerHTML = '<strong>Le score s\'affichera ici</strong>Remplissez le relevé de l\'étape 1, puis cliquez sur « Évaluer le risque de panne ».';
+      $("resultat").appendChild(attente);
+      $("details-prediction").hidden = true;
+    });
+
+    function validerReleve() {
+      const erreurs = [];
+      Object.keys(BORNES).forEach((id) => {
+        const infos = BORNES[id];
+        const brut = $(id).value.trim().replace(",", ".");
+        const valeur = Number(brut);
+        if (brut === "" || !Number.isFinite(valeur)) {
+          erreurs.push(infos.nom + " : une valeur numérique est attendue.");
+          return;
+        }
+        if (valeur < infos.min || valeur > infos.max) {
+          erreurs.push(infos.nom + " : " + nombre(valeur) + infos.unite + " est hors plage. Plage acceptée : " + infos.plage + ".");
+        }
+      });
+      return erreurs;
+    }
 
     /* --- Prediction ----------------------------------------------------- */
     $("btn-predire").addEventListener("click", async () => {
       const zone = $("resultat");
-      zone.replaceChildren();
+      if (!exigerSession(zone)) return;
       $("details-prediction").hidden = true;
+      const erreurs = validerReleve();
+      if (erreurs.length) {
+        afficherMessage(zone, "erreur", "Relevé incohérent. " + erreurs.join(" "));
+        return;
+      }
+      const bouton = $("btn-predire");
+      bouton.disabled = true;
+      bouton.textContent = "Évaluation…";
       try {
-        const corps = await appel("/predict", {
+        const charge = {
           product_type: $("type").value,
           air_temperature_k: Number($("air").value),
           process_temperature_k: Number($("proc").value),
           rotational_speed_rpm: Number($("rpm").value),
           torque_nm: Number($("couple").value),
           tool_wear_min: Number($("usure").value),
-        });
+        };
+        const corps = await appel("/predict", charge);
         afficherPrediction(zone, corps);
         $("sortie-prediction").textContent = JSON.stringify(corps, null, 2);
         $("details-prediction").hidden = false;
+        document.querySelectorAll(".etape")[1].classList.add("actif");
       } catch (erreur) {
-        afficherMessage(zone, "erreur", erreur.message);
+        afficherMessage(zone, "erreur", "Impossible d'évaluer ce relevé. " + erreur.message);
+      } finally {
+        bouton.disabled = false;
+        bouton.textContent = "Évaluer le risque de panne";
       }
     });
 
@@ -569,11 +1357,11 @@
       const niveau = NIVEAUX[corps.alert_level] || NIVEAUX.low;
       const proba = Number(corps.failure_probability) * 100;
       const seuil = Number(corps.threshold) * 100;
+      zone.replaceChildren();
       const bloc = element("div", "resultat " + niveau.classe);
 
       bloc.appendChild(element("span", "badge", niveau.symbole + " " + niveau.libelle));
-      bloc.appendChild(element("span", "verdict",
-        corps.prediction ? "Panne probable sur ce cycle" : "Pas de panne attendue sur ce cycle"));
+      bloc.appendChild(element("span", "verdict", corps.prediction ? "Panne probable sur ce cycle" : "Pas de panne attendue sur ce cycle"));
       bloc.appendChild(element("span", "score-valeur", proba.toFixed(1).replace(".", ",") + " %"));
       bloc.appendChild(element("span", "score-label", "probabilité de panne estimée"));
 
@@ -589,17 +1377,17 @@
 
       if (corps.likely_mode) {
         const nom = MODES_FR[corps.likely_mode] || corps.likely_mode;
-        bloc.appendChild(element("div", "mode",
-          "Piste de panne : " + nom + " (" + corps.likely_mode + "). D'après les seuils " +
-          "du constructeur, ce n'est pas une certitude du modèle."));
+        const mode = element("div", "mode");
+        mode.appendChild(element("b", "", "Piste de panne : " + nom + " (" + corps.likely_mode + ")."));
+        mode.appendChild(document.createTextNode(" D'après les seuils du constructeur, ce n'est pas une certitude du modèle : c'est un point de départ pour la fiche de maintenance."));
+        bloc.appendChild(mode);
       }
 
       const facteurs = Array.isArray(corps.top_factors) ? corps.top_factors : [];
       if (facteurs.length) {
         const section = element("div", "facteurs");
         section.appendChild(element("h3", "", "Ce qui pèse le plus dans ce relevé"));
-        section.appendChild(element("p", "sous-titre",
-          "Le poids combine l'importance habituelle de la variable et son écart par rapport à la normale. C'est une piste, pas une cause."));
+        section.appendChild(element("p", "sous-titre", "Le poids combine l'importance habituelle de la variable et son écart par rapport à la normale. C'est une piste, pas une cause."));
         const max = Math.max(...facteurs.map((f) => Number(f.contribution) || 0), 0.001);
         facteurs.forEach((facteur) => {
           const ligne = element("div", "facteur");
@@ -618,21 +1406,39 @@
     }
 
     /* --- Assistant ------------------------------------------------------ */
+    document.querySelectorAll("[data-question]").forEach((bouton) => {
+      bouton.addEventListener("click", () => {
+        $("question").value = bouton.dataset.question;
+        $("question").focus();
+      });
+    });
+
     $("btn-assistant").addEventListener("click", async () => {
       const zone = $("reponse-assistant");
-      zone.replaceChildren();
+      if (!exigerSession(zone)) return;
+      const question = $("question").value.trim();
+      if (question.length < 3) {
+        afficherMessage(zone, "erreur", "Question trop courte : écrivez au moins 3 caractères.");
+        return;
+      }
       $("details-assistant").hidden = true;
+      const bouton = $("btn-assistant");
+      bouton.disabled = true;
+      bouton.textContent = "Recherche…";
       try {
-        const charge = {
-          question: $("question").value,
-          use_llm: $("use-llm").value === "llm",
-        };
+        const charge = { question: question, use_llm: $("use-llm").value === "llm" };
         if ($("mode").value) charge.failure_mode = $("mode").value;
         const corps = await appel("/assistant", charge);
 
         const bloc = element("div", "reponse " + (corps.refused ? "refus" : "ok"));
         bloc.appendChild(element("p", "", corps.answer));
-        zone.appendChild(bloc);
+        const demandeTarif = /tarif|prix|co[uû]t|combien/i.test(question);
+        if (corps.refused && demandeTarif && (!session || session.role !== "admin")) {
+          bloc.appendChild(element("p", "meta",
+            "Cette question porte sur les tarifs ou le coût des pièces : cette fiche est " +
+            "réservée au rôle administrateur. Reconnectez-vous avec la clé admin pour la consulter."));
+        }
+        zone.replaceChildren(bloc);
 
         (corps.sources || []).forEach((source) => {
           zone.appendChild(element("p", "source",
@@ -646,10 +1452,25 @@
 
         $("sortie-assistant").textContent = JSON.stringify(corps, null, 2);
         $("details-assistant").hidden = false;
+        document.querySelectorAll(".etape")[2].classList.add("actif");
       } catch (erreur) {
-        afficherMessage(zone, "erreur", erreur.message);
+        afficherMessage(zone, "erreur", "Impossible d'interroger l'assistant. " + erreur.message);
+      } finally {
+        bouton.disabled = false;
+        bouton.textContent = "Interroger les fiches";
       }
     });
+
+    /* --- Demarrage ------------------------------------------------------ */
+    ["type", "air", "proc", "rpm", "couple", "usure"].forEach((id) => {
+      $(id).addEventListener("input", mettreAJourComparateur);
+      $(id).addEventListener("change", mettreAJourComparateur);
+    });
+    $("api").addEventListener("change", verifierSante);
+    mettreAJourComparateur();
+    verifierSante();
+    window.setInterval(verifierSante, 15000);
+    window.setInterval(() => { $("live-heure").textContent = heureLocale(); }, 1000);
   </script>
 </body>
 </html>

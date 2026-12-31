@@ -3,6 +3,7 @@
 Endpoints :
 - `GET  /`                    : carte du service (public) ;
 - `GET  /health`              : etat du service et chargement du modele (public) ;
+- `GET  /me`                  : identite et role de la cle fournie (401 si invalide) ;
 - `GET  /stats`               : compteurs de requetes depuis le demarrage (public) ;
 - `GET  /model`               : metadonnees du modele charge (public) ;
 - `GET  /dataset/summary`     : apercu du jeu de donnees (onglet Donnees) ;
@@ -70,7 +71,12 @@ from .schemas import (
     SensorReading,
     StatsResponse,
 )
-from .security import require_admin, require_api_key
+from .security import (
+    Utilisateur,
+    require_admin,
+    require_api_key,
+    utilisateur_courant,
+)
 
 stats = RequestStats()
 
@@ -220,6 +226,7 @@ def racine() -> dict:
         "documentation": "/docs",
         "endpoints": [
             "/health",
+            "/me",
             "/stats",
             "/model",
             "/dataset/summary",
@@ -241,6 +248,12 @@ def health(request: Request) -> HealthResponse:
         model_loaded=predictor is not None,
         version=get_settings().version,
     )
+
+
+@app.get("/me", tags=["supervision"])
+def me(utilisateur: Annotated[Utilisateur, Depends(utilisateur_courant)]) -> dict[str, str]:
+    """Identite et role associes a la cle, pour afficher les droits dans l'interface."""
+    return {"nom": utilisateur.nom, "role": utilisateur.role}
 
 
 @app.get("/stats", response_model=StatsResponse, tags=["supervision"])
