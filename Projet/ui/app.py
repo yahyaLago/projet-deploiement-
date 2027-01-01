@@ -191,6 +191,12 @@ h1, h2, h3 {
   text-align: center;
 }
 .pm-hero .pm-baseline em { color: var(--encre); font-style: italic; }
+/* Bandeau compact de la console : pas de parcours en trois etapes ici,
+   il appartient au poste de quart (page d'accueil publique). */
+.pm-hero-console { padding: 16px 22px 14px; }
+.pm-hero-console h1 { font-size: clamp(1.8rem, 3.4vw, 2.3rem); margin: 2px 0 2px; }
+.pm-hero-console .pm-baseline { max-width: 760px; font-size: .95rem; }
+.pm-hero-console .pm-chips { margin-top: 10px; }
 .pm-chips {
   display: flex;
   flex-wrap: wrap;
@@ -895,8 +901,15 @@ def _section(kicker: str, titre: str, sous_titre: str = "") -> None:
     )
 
 
-def _hero(sante: dict | None, infos_modele: dict | None) -> None:
-    """En-tete editorial : promesse claire, etat de l'API et trois reperes."""
+def _entete_console(sante: dict | None, infos_modele: dict | None) -> None:
+    """Bandeau sobre de la console : identite, etat de l'API et seuil.
+
+    Le parcours guide (Relever / Comparer / Decider), les cinq mecanismes de
+    panne et le comparateur en direct appartiennent au poste de quart
+    (`web/index.html`), page d'accueil publique. La console, elle, va droit au
+    poste de travail : ce bandeau remplace donc le grand hero et ses trois
+    etapes, qui faisaient doublon.
+    """
     seuil = float(infos_modele["threshold"]) if infos_modele else None
     seuil_chip = (
         f'<span class="pm-chip"><b>seuil {seuil:.0%}</b> de décision</span>'
@@ -916,30 +929,17 @@ def _hero(sante: dict | None, infos_modele: dict | None) -> None:
         )
     st.markdown(
         f"""
-        <div class="pm-hero">
-          <div class="pm-eyebrow">{ICONE} Maintenance prédictive · aide à la décision</div>
+        <div class="pm-hero pm-hero-console">
+          <div class="pm-eyebrow">{ICONE} Console de maintenance</div>
           <h1>PrediMaint</h1>
-          <p class="pm-baseline">Anticiper la panne d'une machine à partir de ses
-          capteurs, <em>sans jamais décider à votre place.</em></p>
+          <p class="pm-baseline">Le poste de travail : prédire, expliquer,
+          documenter, superviser. <em>La page d'accueil publique et le
+          comparateur en direct sont sur le poste de quart.</em></p>
           <div class="pm-chips">
-            <span class="pm-chip"><b>10 000</b> cycles observés</span>
             {seuil_chip}
             <span class="pm-chip"><b>●</b> décision humaine</span>
             {statut}
           </div>
-        </div>
-        <div class="pm-etapes">
-          <div class="pm-etape"><span class="pm-num">01</span>
-            <h3>Relever</h3>
-            <p>Capteurs du cycle en cours : températures, vitesse, couple,
-            usure.</p></div>
-          <div class="pm-etape"><span class="pm-num">02</span>
-            <h3>Comparer</h3>
-            <p>Le relevé est confronté aux plages usuelles et à 8 000 cycles
-            d'entraînement.</p></div>
-          <div class="pm-etape"><span class="pm-num">03</span>
-            <h3>Décider</h3>
-            <p>Au-dessus du seuil, le responsable valide l'intervention.</p></div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1038,7 +1038,7 @@ def _cle_demo(cle: str) -> None:
 
 
 def _gate_html(infos_modele: dict | None) -> str:
-    """Accueil avant connexion : roles, cles de demo et contenu de la console."""
+    """Ecran de connexion de la console : roles et contenu des quatre onglets."""
     seuil = float(infos_modele["threshold"]) if infos_modele else 0.27
     return f"""
     <div class="pm-gate">
@@ -1082,12 +1082,13 @@ def _gate_html(infos_modele: dict | None) -> str:
           <b>Supervision</b><span>Santé, latence, métriques, dérive et réindexation</span></div>
       </div>
       <div class="pm-gate-keys">
-        <strong>Clés de démonstration</strong> — technicien <code>{DEMO_TECH_KEY}</code>
-        · administrateur <code>{DEMO_ADMIN_KEY}</code>.
         Seuil de décision du modèle : <strong>{seuil:.0%}</strong>.
+        Les clés de démonstration sont dans la barre latérale, au-dessus du bouton
+        de connexion.
         <br>Le <strong>poste de quart</strong>
-        (<a href="{html.escape(WEB_URL)}" target="_blank">ouvrir</a>) est la version
-        légère : prédire et interroger les fiches.
+        (<a href="{html.escape(WEB_URL)}" target="_blank">ouvrir</a>) est la page
+        d'accueil publique : parcours guidé, comparateur en direct, cinq mécanismes
+        de panne et assistant.
       </div>
     </div>
     """
@@ -1138,42 +1139,6 @@ def _guide_score_html(seuil: float) -> str:
       <p style="margin-top:10px">Le seuil de <strong>{seuil:.0%}</strong> est réglé
       pour ne rater aucune panne utile, quitte à déclencher quelques vérifications
       inutiles. Un relevé très dégradé grimpe donc vite au-delà de 70 %.</p>
-    </div>
-    """
-
-
-def _reperes_html() -> str:
-    """Cinq mecanismes de panne et regles constructeur, en reperes metier."""
-    return """
-    <div class="pm-section" style="margin-top:24px">
-      <div class="pm-kicker">Repères métier</div>
-      <h2>Pourquoi le risque monte : cinq mécanismes de panne</h2>
-      <p>Seuls 3,4 % des cycles AI4I tombent en panne : un relevé ordinaire donne
-      un score proche de 0. Le score grimpe quand le relevé se rapproche d'un de
-      ces motifs. Ces règles aident à lire un score et à choisir la fiche ; le
-      modèle, lui, apprend seul.</p>
-    </div>
-    <div class="pm-modes">
-      <div class="pm-mode"><span class="pm-code">TWF</span><h4>Usure de l'outil</h4>
-        <span class="pm-regle">Usure ≥ 200 min</span>
-        <p>L'outil est en fin de vie : surface dégradée, bruit de coupe, vibrations.
-        Changer l'outil et remettre le compteur à zéro.</p></div>
-      <div class="pm-mode"><span class="pm-code">HDF</span><h4>Dissipation thermique</h4>
-        <span class="pm-regle">Écart process − air &lt; 8,6 K<br>et vitesse &lt; 1 380 tr/min</span>
-        <p>La chaleur ne s'évacue pas : la machine tourne trop lentement avec un
-        écart thermique trop faible. Vérifier refroidissement et ventilation.</p></div>
-      <div class="pm-mode"><span class="pm-code">PWF</span><h4>Puissance hors plage</h4>
-        <span class="pm-regle">Moins de 3 500 W<br>ou plus de 9 000 W</span>
-        <p>Le moteur travaille trop peu ou trop fort pour la gamme. Contrôler le
-        variateur, la charge et la mécanique.</p></div>
-      <div class="pm-mode"><span class="pm-code">OSF</span><h4>Surcharge mécanique</h4>
-        <span class="pm-regle">Usure × couple &gt; 11 000</span>
-        <p>Un outil usé associé à un couple élevé dépasse la limite de charge.
-        Réduire la charge et vérifier l'outil.</p></div>
-      <div class="pm-mode"><span class="pm-code">RNF</span><h4>Panne aléatoire</h4>
-        <span class="pm-regle">Environ 0,1 % des cycles</span>
-        <p>Aucun capteur ne l'annonce : c'est le résidu imprévisible. Seule la
-        maintenance préventive régulière limite son impact.</p></div>
     </div>
     """
 
@@ -1392,16 +1357,12 @@ with st.sidebar:
         if session is not None
         else st.session_state.get("api_url_saisie", API_URL)
     )
-    st.markdown("### Deux interfaces, un même moteur")
+    st.markdown("### Accès rapides")
     st.markdown(
         '<div class="pm-side-note">'
-        "<p><strong>Cette console</strong> — le poste complet : prédiction, "
-        "assistant documentaire, incident, données et supervision.</p>"
-        "<p><strong>Le poste de quart</strong> — un client web léger pour aller "
-        "à l'essentiel : prédire et interroger les fiches. "
-        f'<a href="{html.escape(WEB_URL)}" target="_blank">Ouvrir le poste de quart</a></p>'
-        "<p>Les deux parlent à la même API : une seule logique de score, "
-        "un seul assistant.</p>"
+        f'<p><a href="{html.escape(WEB_URL)}" target="_blank">Poste de quart</a> '
+        "— la page d'accueil publique : parcours guidé, comparateur en direct, "
+        "cinq mécanismes de panne et assistant.</p>"
         f'<p><a href="{html.escape(api_url_affichee.rstrip("/"))}/docs" target="_blank">'
         "Documentation technique de l'API</a></p>"
         "</div>",
@@ -1422,7 +1383,7 @@ infos_modele = (
     if sante_publique and sante_publique.get("model_loaded")
     else None
 )
-_hero(sante_publique, infos_modele)
+_entete_console(sante_publique, infos_modele)
 
 if session is None:
     st.markdown(_gate_html(infos_modele), unsafe_allow_html=True)
@@ -1698,7 +1659,10 @@ with onglet_prediction:
                 unsafe_allow_html=True,
             )
 
-    st.markdown(_reperes_html(), unsafe_allow_html=True)
+    st.caption(
+        "Les cinq mécanismes de panne (TWF, HDF, PWF, OSF, RNF) sont détaillés "
+        "sur le poste de quart, page d'accueil publique."
+    )
     with st.expander("Voir les plages normales des capteurs (AI4I)"):
         normes = pd.DataFrame(
             [

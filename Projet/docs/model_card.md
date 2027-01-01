@@ -22,8 +22,9 @@ séparée, pas une sortie du modèle.
 - Découpage stratifié 80 / 20 (graine 42) : 8 000 cycles d'entraînement,
   2 000 de test (68 pannes dans le test). Le test n'est jamais utilisé pour
   choisir le seuil ni le calibrateur.
-- Variables : 6 capteurs bruts + 4 variables dérivées (`temp_diff_k`,
-  `power_w`, `wear_torque`, indicatrices `type_M`, `type_H`).
+- Variables (10) : 5 capteurs bruts + type de produit encodé en 2 indicatrices
+  (`type_M`, `type_H`, référence `L`) + 3 variables dérivées (`temp_diff_k`,
+  `power_w`, `wear_torque`).
 - Modèle : forêt aléatoire (300 arbres, `min_samples_leaf=2`,
   `class_weight="balanced_subsample"`), suivie d'une **calibration Platt**
   apprise sur les probabilités hors pli de l'entraînement.

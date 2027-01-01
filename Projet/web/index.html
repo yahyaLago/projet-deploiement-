@@ -228,11 +228,6 @@
     .pastille-zone.ambre { background: var(--jaune-clair); color: var(--jaune); }
     .pastille-zone.rouge { background: var(--rouge-clair); color: var(--rouge); }
 
-    .carte-console { background: linear-gradient(160deg, #13263a 0%, #1c3a55 100%); color: #e8e0d2; border-color: #13263a; }
-    .carte-console h2 { color: #fffdf8; }
-    .carte-console p { color: #c9d4df; }
-    .carte-console .kicker { color: #f3a36b; }
-    .carte-console .btn { margin-top: 4px; }
 
     /* --- Etapes de contenu ---------------------------------------------- */
     .etape-carte { border-top: 4px solid var(--encre); }
@@ -572,23 +567,6 @@
             choisir la bonne fiche.
           </p>
         </section>
-
-        <section class="carte carte-console">
-          <div class="entete-carte">
-            <div class="kicker">Aller plus loin</div>
-            <h2>Deux interfaces, un même moteur</h2>
-            <div class="filet" style="background:#f08c4b"></div>
-          </div>
-          <p class="note" style="margin-top:0; color:#c9d4df">
-            Ce <strong>poste de quart</strong> va à l'essentiel. La <strong>console de maintenance</strong>
-            ajoute le formulaire d'incident, l'aperçu des données AI4I, la supervision (santé, métriques,
-            dérive) et la réindexation réservée à l'administrateur.
-          </p>
-          <div class="actions" style="margin-top:14px">
-            <a class="btn btn-orange" href="http://localhost:8501" target="_blank" rel="noopener">Ouvrir la console complète <span aria-hidden="true">↗</span></a>
-          </div>
-          <p class="note centre" style="margin-top:10px"><a href="http://localhost:8000/docs" target="_blank" rel="noopener" style="color:#f6a877">Documentation technique de l'API</a></p>
-        </section>
       </aside>
 
       <!-- Colonne droite -->
@@ -861,7 +839,6 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
-    const CONSOLE_URL = "http://localhost:8501";
 
     const CHAMPS = {
       product_type: { nom: "Type de produit", unite: "", plage: "L, M ou H" },
@@ -915,8 +892,8 @@
     const SCENARIOS = {
       normal: { type: "M", air: 298.1, proc: 308.6, rpm: 1551, couple: 42.8, usure: 0,
         aide: "Cycle sans anomalie : le score doit rester bas (risque faible)." },
-      twf: { type: "M", air: 298.1, proc: 308.6, rpm: 1400, couple: 45, usure: 240,
-        aide: "Outil usé au-delà de 200 min : le modèle et la règle TWF sonnent l'alerte." },
+      twf: { type: "M", air: 300, proc: 311, rpm: 1300, couple: 65, usure: 230,
+        aide: "Outil usé au-delà de 200 min avec couple élevé : le modèle et la règle TWF sonnent l'alerte." },
       hdf: { type: "M", air: 302, proc: 307, rpm: 1250, couple: 55, usure: 40,
         aide: "Écart thermique de 5 K (< 8,6) et vitesse basse (1 250 < 1 380) : piste HDF." },
       pwf: { type: "H", air: 300, proc: 310, rpm: 2700, couple: 12, usure: 10,

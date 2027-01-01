@@ -97,7 +97,7 @@ précision). Les critères mesurables du cahier des charges :
 | Latence API `/predict` | p95 < 150 ms | **66,8 ms** (100 requêtes) |
 | Disponibilité | 100 % HTTP 200 sur entrées valides | **100 %** |
 | Coût des erreurs (TP10) | seuil 0,27 ≤ 115 000 DH sur le test (10 000 DH / FN, 1 500 DH / FP) | **115 000 DH** (10 FN, 10 FP) ; ADR 009 |
-| Tests | 100 % verts en CI | **209 tests** verts |
+| Tests | 100 % verts en CI | **214 tests** verts |
 | Traçabilité | chaque run dans MLflow | params, métriques, modèle, empreinte données |
 
 **Où voir le résultat.** `reports/metrics.json` pour le dernier entraînement ;
@@ -485,7 +485,7 @@ automatiquement :
   `predimaint`, la commande `predimaint-predict` et les extras `ui`/`dev` ; la
   CI construit aussi le wheel.
 - **GitHub Actions** (`.github/workflows/projet-ci.yml`) à chaque push/PR :
-  1. `qualite-et-tests` : ruff, 209 tests pytest, `predimaint-predict
+  1. `qualite-et-tests` : ruff, 214 tests pytest, `predimaint-predict
      --version`, wheel, évaluation hit@3 hors ligne ;
   2. `pipeline-dvc` : `dvc repro`, contrôle des métriques (`calibration ==
      platt`, `rappel >= 0,85`, `F2 >= 0,80`), `dvc push`, `dvc status -c`,
@@ -530,7 +530,7 @@ celui qui y pense ; ici chaque modification est vérifiée de la même façon.
 | **Ollama (embeddings + LLM)** | index sémantique et rédaction/incident, 100 % local et optionnel | données qui restent sur le poste, pas de clé cloud | `llm.py`, `rag_index.py`, `docs/fiches/` |
 | **Journal JSONL + `/drift`** | trace les prédictions, détecte les entrées hors distribution | simple, lisible, testable hors ligne | `logs/predictions.jsonl`, `drift.py` |
 | **Docker + Compose** | deux images API/UI reproductibles, healthcheck, volumes | même environnement partout | `Dockerfile`, `Dockerfile.ui`, `docker-compose.yml` |
-| **pytest + ruff** | 209 tests hors ligne, style | non-régression rapide | `tests/`, commandes locales |
+| **pytest + ruff** | 214 tests hors ligne, style | non-régression rapide | `tests/`, commandes locales |
 | **GitHub Actions** | rejoue tests, DVC, build, charge à chaque push | garantie partagée par toute l'équipe | onglet Actions, `.github/workflows/projet-ci.yml` |
 
 ---
@@ -546,17 +546,25 @@ l'interface `ui/app.py`, sans compter l'API Swagger, la CLI et les rapports.
 
 ### 5.2 Lancer avec Docker (le plus simple)
 
-Prérequis : `models/model.joblib` existe (sinon `dvc pull` avec MinIO démarré,
-ou `dvc repro`) et le fichier `Projet/.env` est présent.
+Prérequis : Docker avec Compose. Aucun fichier n'est à préparer à la main :
+si `models/model.joblib` ou `data/raw/ai4i2020.csv` manquent (clone propre),
+le service `prepare` du compose télécharge AI4I (ou bascule sur le jeu
+synthétique sans réseau) puis entraîne le modèle avant de démarrer l'API.
+Un fichier `Projet/.env` est optionnel : sans lui, le compose utilise les clés
+de démonstration (`technician321` / `admin321`) ; s'il existe, Compose le lit
+automatiquement.
 
 ```bash
 cd Projet
 docker compose up --build
+# ou, pour utiliser les images publiées sur ghcr.io (tag v1.0.1) :
+# docker compose pull && docker compose up
 ```
 
 | Résultat | URL |
 |---|---|
-| **Interface Streamlit** | <http://localhost:8501> |
+| **Interface Streamlit (console de maintenance)** | <http://localhost:8501> |
+| **Poste de quart (page d'accueil publique)** | <http://localhost:5500> |
 | **API + documentation Swagger** | <http://localhost:8000/docs> |
 | Healthcheck API | <http://localhost:8000/health> |
 
@@ -612,7 +620,7 @@ python -m http.server 5500 --directory web
 
 | Étape | Action dans Streamlit | Résultat attendu |
 |---|---|---|
-| 1. Connexion | barre latérale : URL `http://localhost:8000`, bouton « Clé technicien de démo » (ou saisir `technician321`) puis « Se connecter » | la clé est vérifiée via `GET /me` ; avant connexion la console affiche une page d'accueil sans onglets ; une clé fausse est refusée (401) ; après connexion : bandeau « Connecté en tant que Technicien » et onglets visibles |
+| 1. Connexion | barre latérale : URL `http://localhost:8000`, bouton « Clé technicien de démo » (ou saisir `technician321`) puis « Se connecter » | la clé est vérifiée via `GET /me` ; avant connexion la console affiche son écran de connexion (rôles et clés) sans onglets ; une clé fausse est refusée (401) ; après connexion : bandeau « Connecté en tant que Technicien » et onglets visibles |
 | 2. Cas normal | onglet Prédiction : `M`, 298.1 K, 308.6 K, 1551 tr/min, 42.8 N·m, 0 min → « Calculer le risque » | probabilité **0,0 %**, seuil 0,27, « Risque faible », pas de panne |
 | 3. Cas risqué | onglet Prédiction : `M`, 300 K, 311 K, 1300 tr/min, 65 N·m, 230 min | probabilité **93,2 %**, « Risque élevé », panne prédite, mode probable **TWF**, graphique des facteurs |
 | 4. Assistant | onglet Prédiction → question « Symptômes et procédure pour le mode TWF ? » → « Chercher dans les fiches » | réponse avec extrait de la fiche TWF et source `twf-usure-outil.md > ...` ; sans Ollama : extrait TF-IDF, `generated: non` |
@@ -634,8 +642,8 @@ python -m http.server 5500 --directory web
 | **Recherche documentaire** | `reports/rag_metrics_tfidf.json`, `reports/rag_metrics_semantique.json` | hit@3, hit@1 des 17 questions |
 | **Runs d'entraînement** | `mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5005` | paramètres, métriques, modèle, empreinte données (http://127.0.0.1:5005) |
 | **Stockage DVC** | console MinIO `http://127.0.0.1:9101` ou `dvc status -c` | bucket `predimaint-dvc`, objets poussés, synchronisation |
-| **CI GitHub Actions** | onglet Actions du dépôt GitHub | ruff + 209 tests, pipeline DVC, build Docker, test de charge |
-| **Qualité locale** | `pytest -q` et `ruff check src ui tests scripts` | 209 tests verts, style propre |
+| **CI GitHub Actions** | onglet Actions du dépôt GitHub | ruff + 214 tests, pipeline DVC, build Docker, test de charge |
+| **Qualité locale** | `pytest -q` et `ruff check src ui tests scripts` | 214 tests verts, style propre |
 
 ---
 
@@ -693,7 +701,7 @@ python -m http.server 5500 --directory web
    `http://localhost:8501`, montrer un relevé normal puis un relevé risqué
    (93,2 %, alerte élevée, TWF), poser une question à l'assistant et montrer
    les sources ; montrer la différence technicien/admin sur les tarifs.
-5. **La confiance** : 209 tests hors ligne, CI verte (tests, DVC, Docker, charge
+5. **La confiance** : 214 tests hors ligne, CI verte (tests, DVC, Docker, charge
    p95 66,8 ms), supervision `/stats` et dérive `/drift`, explication `/explain`,
    seuil 0,27 justifié par le coût (ADR 009) et fiche du modèle, limites
    assumées (pas d'arrêt automatique, pas de TLS, MinIO local).

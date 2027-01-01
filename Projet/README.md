@@ -41,6 +41,7 @@ Liens utiles :
 - Décision d'architecture : [`docs/adr/001-assistant-hybride-roles-et-supervision.md`](docs/adr/001-assistant-hybride-roles-et-supervision.md)
 - Seuil justifié par le coût des erreurs (TP10) : [`docs/adr/009-seuil-par-le-cout.md`](docs/adr/009-seuil-par-le-cout.md)
 - Préparation de la soutenance (scénario de démo, plan de secours, questions) : [`docs/soutenance.md`](docs/soutenance.md)
+- Support de présentation (data, modèle, MLflow, architecture, Docker, explicabilité, monitoring, RAG, méthodologie) : [`docs/presentation.md`](docs/presentation.md)
 - Jeu de données : AI4I 2020 (UCI, CC BY 4.0), 10 000 cycles, ~3,4 % de pannes
 - Cible : `Machine failure` (0/1), métrique principale **F2** + **rappel**
 - Groupe : Mazine CHATER, Yahya BAID, Wenn BOUKA, Ahmed RAOUI
@@ -70,11 +71,11 @@ Liens utiles :
 | Empreinte SHA-256 des données dans le bundle et dans MLflow (TP5) | faite |
 | Client web statique `web/index.html` (CORS) | fait |
 | Explication des alertes (`POST /explain`), coût des erreurs et seuil justifié (ADR 009), fiche du modèle | faits (TP10) |
-| Tests pytest (209 tests, hors ligne) | faits |
+| Tests pytest (214 tests, hors ligne) | faits |
 | Test de charge (`scripts/load_test.py`, p95 < 150 ms) | fait et vert |
-| Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (API + UI) | faits |
+| Dockerfile + `Dockerfile.ui` + `docker-compose.yml` (préparation du modèle, API, UI, poste de quart) | faits |
 | CI GitHub Actions (ruff + pytest + wheel + hit@3 + DVC repro/distante + build Docker + test de charge) | faite |
-| Publication des images sur ghcr.io sur tag `v*` (TP7) | faite : `predimaint` et `predimaint-ui` publiées en `v1.0` et `v1.0.0` (run `Projet - CI` du tag `v1.0.0` vert après relance) |
+| Publication des images sur ghcr.io sur tag `v*` (TP7) | faite : `predimaint` et `predimaint-ui` publiées en `v1.0`, `v1.0.0` et `v1.0.1` (run `Projet - CI` vert sur `v1.0.1`) |
 
 **Résultat mesuré** (AI4I, 8 000 cycles d'entraînement / 2 000 de test,
 calibration Platt, seuil 0,27) : rappel **0,853**, F2 **0,853**, précision
@@ -115,6 +116,8 @@ Projet/
 │   ├── histoire-workflow.md      # but, histoire, workflow et rôle des technologies
 │   ├── integration-des-tp.md     # correspondance TP1-TP10 -> briques du projet
 │   ├── model_card.md             # fiche du modèle : performances, seuil, limites (TP10)
+│   ├── soutenance.md             # scénario de démonstration 8 min, plan de secours, questions
+│   ├── presentation.md           # support de présentation : data, modèle, MLflow, architecture, RAG
 │   ├── adr/001-...md             # décision : assistant hybride, rôles, supervision
 │   ├── adr/009-seuil-par-le-cout.md  # seuil 0,27 justifié par le coût des erreurs (TP10)
 │   └── fiches/                   # 6 fiches de maintenance (dont 1 réservée admin)
@@ -139,13 +142,15 @@ Projet/
 │   ├── drift.py                  # dérive des entrées (écarts-types, CLI + endpoint)
 │   ├── client.py                 # client Python de l'API (httpx), utilisé par l'UI
 │   ├── cli.py                    # commande `predimaint-predict` (prédiction locale)
+│   ├── telechargement.py         # téléchargement UCI vérifié par SHA-256 (partagé)
+│   ├── prepare.py                # préparation machine propre : données + modèle si absents
 │   └── api.py                    # FastAPI (CORS, rôles, endpoints, journalisation)
 ├── .streamlit/config.toml        # thème Streamlit (papier, encre marine, orange sécurité)
 ├── ui/app.py                     # console Streamlit : 4 onglets, thème et textes vulgarisés
 ├── web/index.html                # poste de quart : client web statique (fetch + X-API-Key, CORS)
 ├── rag_eval/questions.jsonl      # 17 questions de référence pour hit@3
 ├── scripts/
-│   ├── download_data.py          # téléchargement UCI + SHA-256
+│   ├── download_data.py          # téléchargement UCI + SHA-256 (étape DVC)
 │   ├── train.py                  # lance l'entraînement sans PYTHONPATH
 │   ├── load_test.py              # 100 requêtes séquentielles, p95 < 150 ms
 │   └── eval_rag.py               # lance rag_eval sans installer le paquet
@@ -154,10 +159,10 @@ Projet/
 ├── dvc.yaml, dvc.lock            # pipeline DVC
 ├── .dvc/config                   # stockage distant DVC (S3 MinIO local)
 ├── params.yaml                   # paramètres d'entraînement (DVC, calibration)
-├── tests/                        # pytest (209 tests, hors ligne)
+├── tests/                        # pytest (214 tests, hors ligne)
 ├── Dockerfile                    # image de l'API (fiches incluses, paquet installé)
 ├── Dockerfile.ui                 # image de l'interface (Streamlit + client, sans scikit-learn)
-├── docker-compose.yml            # API + UI
+├── docker-compose.yml            # prepare + API + UI + poste de quart (web)
 ├── docker-compose.storage.yml    # MinIO (stockage S3 pour DVC), séparé de l'API/UI
 └── requirements*.txt
 ```
@@ -188,6 +193,10 @@ python scripts/download_data.py
 python scripts/train.py            # écrit models/model.joblib, journalise dans MLflow
 # sans réseau : python scripts/train.py --synthetic
 
+# 2c. ou tout-en-un : prépare les données et le modèle s'ils manquent
+# (c'est ce que fait le service Docker `prepare` sur une machine propre)
+python -m predimaint.prepare
+
 # 3. l'API
 set PREDIMAINT_API_KEY=technician321              # PowerShell : $env:PREDIMAINT_API_KEY="technician321"
 set PREDIMAINT_ADMIN_KEY=admin321      # PowerShell : $env:PREDIMAINT_ADMIN_KEY="admin321"
@@ -213,15 +222,16 @@ s'activent ; sinon tout fonctionne en TF-IDF extractif. Pour forcer le mode
 100 % hors ligne : `PREDIMAINT_LLM_ENABLED=0` (PowerShell :
 `$env:PREDIMAINT_LLM_ENABLED="0"`).
 
-## Les deux interfaces
+## Les deux interfaces : chacune son rôle
 
 Les deux interfaces parlent à la **même API** : une seule logique de score et
-un seul assistant documentaire.
+un seul assistant documentaire. Pour éviter qu'elles ne fassent doublon, elles
+n'ont pas le même rôle :
 
-| Interface | Adresse | À quoi elle sert |
-|---|---|---|
-| Console de maintenance (Streamlit) | <http://localhost:8501> | Le poste complet : prédiction et assistant, formulaire d'incident (LLM local), aperçu des données AI4I, supervision et réindexation admin. |
-| Poste de quart (client web statique) | <http://localhost:5500> | La version légère, sans installation : prédire et interroger les fiches, pour un écran d'atelier ou une démo CORS. |
+| Interface | Adresse | Rôle | Ce qu'on y trouve |
+|---|---|---|---|
+| **Poste de quart** (client web statique) | <http://localhost:5500> | **Page d'accueil publique** : vitrine et découverte pour l'atelier, sans installation | Hero, bandeau vivant, parcours guidé **Relever → Comparer → Décider**, exemples de scénarios (normal, TWF, HDF, PWF, OSF), comparateur en direct face aux plages usuelles, cinq mécanismes de panne, assistant documentaire. Un lien mène à la console pour la suite. |
+| **Console de maintenance** (Streamlit) | <http://localhost:8501> | **Poste de travail opérationnel** : l'outil complet après connexion | Écran de connexion (rôles et clés), puis 4 onglets : **Prédiction** (score, facteurs, `/explain`, comparateur après calcul), **Incident** (LLM local), **Données** (aperçu AI4I), **Supervision** (santé, latences, métriques, dérive, réindexation admin). Le parcours marketing et les cinq mécanismes ne sont pas répétés : la console va droit au poste. |
 
 Les deux partagent le thème « papier, encre marine et orange sécurité »
 (`.streamlit/config.toml`, `ui/app.py`, `web/index.html`) : titres en serif,
@@ -238,16 +248,12 @@ Rôles et clés de démonstration (à remplacer dans `.env`) :
 
 À la connexion, les deux interfaces vérifient la clé auprès de l'API
 (`GET /me`, 401 si elle est absente ou fausse) avant d'ouvrir les outils :
-la console affiche une page d'accueil tant qu'aucune session n'est ouverte, et
-le poste de quart garde ses boutons verrouillés. Une fois connecté, le rôle
+la console affiche son écran de connexion tant qu'aucune session n'est ouverte,
+et le poste de quart garde ses boutons verrouillés. Une fois connecté, le rôle
 est rappelé dans un bandeau (technicien ou administrateur) et les options
 diffèrent : la réindexation n'apparaît que pour l'administrateur, et une
 question sur les tarifs posée avec la clé technicien explique pourquoi la
 fiche n'est pas renvoyée.
-
-Dans le poste de quart, l'étape « Comparer » montre en direct le relevé face
-aux plages usuelles et aux règles constructeur (TWF, HDF, PWF, OSF), avant
-même l'appel au modèle. La console propose le même comparateur après le score.
 
 ## Utiliser l'API
 
@@ -467,7 +473,7 @@ python -m predimaint.rag_eval --semantique -k 3 --out reports/rag_metrics_semant
 python scripts/load_test.py --url http://localhost:8000 --api-key technician321
 ```
 
-Les 209 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
+Les 214 tests n'ont besoin ni de réseau ni du vrai jeu de données ni d'Ollama :
 ils entraînent une petite forêt sur le jeu synthétique (fixture de session) et
 remplacent le LLM, les embeddings et le client HTTP par des doubles hors ligne.
 Ils couvrent l'entraînement, les schémas, l'API (401/403/422/429/503/502), le
@@ -492,7 +498,10 @@ que `v1.0` sur le même commit, a échoué une première fois à la publication
 (conflit de création des packages), puis est passé au vert après relance du
 tag. Les images sont donc publiées : `ghcr.io/yahyaLago/predimaint:v1.0`,
 `ghcr.io/yahyaLago/predimaint:v1.0.0`, `ghcr.io/yahyaLago/predimaint-ui:v1.0`
-et `ghcr.io/yahyaLago/predimaint-ui:v1.0.0`. Pour MaintAI (TP10), le package
+et `ghcr.io/yahyaLago/predimaint-ui:v1.0.0`. Le tag **`v1.0.1`** publie les
+images à jour (interface actuelle, rôles, service `prepare`) sans déplacer les
+tags existants : `ghcr.io/yahyaLago/predimaint:v1.0.1` et
+`ghcr.io/yahyaLago/predimaint-ui:v1.0.1`. Pour MaintAI (TP10), le package
 `ghcr.io/yahyaLago/maintai` existe déjà avec les tags `v0.5.0` et `v0.5.1`
 (poussés depuis un autre dépôt) et le `GITHUB_TOKEN` de ce dépôt-ci y est
 refusé avec `permission_denied: write_package` : l'image MaintAI est
@@ -555,31 +564,60 @@ données/modèle/cache et restaure le tout par `dvc pull`.
 
 ## Docker
 
+### Machine propre : cloner et lancer en une commande
+
+Prérequis : Git et Docker (avec Compose v2). Aucun fichier `.env` n'est
+obligatoire : sans `.env`, le compose utilise les clés de démonstration
+(`technician321` / `admin321`) ; pour personnaliser, copier `.env.example` en
+`.env` (Compose le lit automatiquement).
+
 ```bash
-# le modèle doit exister avant le démarrage : models/model.joblib
+git clone https://github.com/yahyaLago/projet-deploiement-.git
+cd projet-deploiement-
+# pour le projet seul, depuis la racine du depot :
+cd Projet
 docker compose up --build
 ```
 
-- API : <http://localhost:8000/docs>
-- UI : <http://localhost:8501>
-- client web (sur l'hôte) : `python -m http.server 5500 --directory web`
+Sur un clone propre, `models/model.joblib` et `data/raw/ai4i2020.csv` n'existent
+pas (fichiers hors Git). Le service **`prepare`** s'en charge avant l'API : il
+télécharge AI4I 2020 (empreinte SHA-256 vérifiée), retombe sur le jeu
+synthétique si le réseau manque, puis entraîne le modèle dans `./models`. Les
+services démarrent ensuite dans l'ordre : `prepare` → `api` (healthcheck) →
+`ui` et `web`.
+
+| Service | Image | Adresse |
+|---|---|---|
+| `api` | `ghcr.io/yahyalago/predimaint:v1.0.1` (ou build local) | <http://localhost:8000/docs> |
+| `ui` (console Streamlit) | `ghcr.io/yahyalago/predimaint-ui:v1.0.1` (ou build local) | <http://localhost:8501> |
+| `web` (poste de quart) | `python:3.12-slim` + `web/` monté | <http://localhost:5500> |
+| `prepare` | même image que `api` | tâche unique, puis s'arrête |
+
+Pour utiliser les images **publiées** (tag `v1.0.1`, sans reconstruire) :
+
+```bash
+docker compose pull
+docker compose up
+```
 
 L'API et l'interface ont chacune leur image : l'API n'embarque ni Streamlit,
 ni MLflow, ni les tests, mais elle embarque les fiches `docs/fiches/` pour
 l'assistant ; l'interface n'embarque pas scikit-learn. Le compose monte
-`models/` en lecture seule et `index/` + `logs/` en écriture pour que la
-reindexation et la dérive survivent aux redémarrages. Ollama tourne sur
-l'hôte et est joignable depuis le conteneur via `host.docker.internal:11434`
-(optionnel : sans lui, l'API reste en TF-IDF extractif).
+`models/` en lecture seule pour l'API (lecture-écriture pour `prepare`) et
+`index/` + `logs/` en écriture pour que la réindexation et la dérive survivent
+aux redémarrages. Ollama tourne sur l'hôte et est joignable depuis le
+conteneur via `host.docker.internal:11434` (optionnel : sans lui, l'API reste
+en TF-IDF extractif).
 
 **Adresse de démonstration.** Aucun serveur public n'est hébergé pour ce rendu :
 la démonstration tourne sur la machine du groupe avec `docker compose up`, ou
 avec `uvicorn` + `streamlit` (démarrage rapide ci-dessus), aux adresses
 suivantes : API <http://localhost:8000/docs>, UI <http://localhost:8501>,
 client web <http://localhost:5500>. La clé de démonstration est fournie à part
-(dans `.env`, jamais dans le rapport) ; pour une démonstration sur un serveur
-de test, il suffit de cloner le tag `v1.0`, copier `.env.example` en `.env`,
-mettre les clés, lancer `docker compose up` et exposer les ports 8000 et 8501.
+(dans `.env`, jamais dans le rapport). Pour une démonstration sur une machine
+propre ou un serveur de test : cloner le dépôt (ou le tag `v1.0.1`), lancer
+`docker compose up --build` (ou `docker compose pull && docker compose up`),
+puis exposer les ports 8000, 8501 et 5500.
 
 ## Choix assumés
 
