@@ -5,8 +5,12 @@ stages:
     deps:
     - path: scripts/download_data.py
       hash: md5
-      md5: cd64e4be59d772ab0b3793730a6a1041
-      size: 3946
+      md5: 1f677ffe2093a2c60aaa1170000cc9b7
+      size: 604
+    - path: src/predimaint/telechargement.py
+      hash: md5
+      md5: ffc397a18e4e3ee40d768daa8d5328ac
+      size: 4402
     outs:
     - path: data/raw/ai4i2020.csv
       hash: md5
@@ -22,9 +26,9 @@ stages:
       size: 589
     - path: src/predimaint
       hash: md5
-      md5: 944622bce61a0cb6aa4f7c5cc990959d.dir
-      size: 124480
-      nfiles: 21
+      md5: 564174b0bfa787c3c62238f9b28e170c.dir
+      size: 151410
+      nfiles: 24
     params:
       params.yaml:
         train.calibration: platt
@@ -34,7 +38,7 @@ stages:
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: c04abedd6f1d0ec83156040ef8636ffd
+      md5: 97332bce0c451a9d2fc32d0f35c6b59f
       size: 5510782
     - path: reports/metrics.json
       hash: md5

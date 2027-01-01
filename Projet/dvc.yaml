@@ -18,6 +18,7 @@ stages:
     cmd: python scripts/download_data.py
     deps:
       - scripts/download_data.py
+      - src/predimaint/telechargement.py
     outs:
       - data/raw/ai4i2020.csv
 
