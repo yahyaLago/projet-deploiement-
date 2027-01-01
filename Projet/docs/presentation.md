@@ -4,6 +4,10 @@ Projet du module *Développement et déploiement d'applications intelligentes*
 (S2) : prédire la probabilité de panne d'une machine à partir de ses capteurs
 et aider le responsable de maintenance à décider d'un arrêt préventif.
 
+La version projetable est le diaporama [`presentation/index.html`](../presentation/index.html)
+(18 diapositives, thème atelier, captures réelles, notes orateur avec la touche `N`) ;
+son export PDF 16:9 est [`presentation/PrediMaint-presentation.pdf`](../presentation/PrediMaint-presentation.pdf).
+
 Ce document prépare la **présentation orale** (contenu des diapositives et
 notes de l'orateur). Il complète [`soutenance.md`](soutenance.md), qui donne le
 scénario minuté de démonstration et la liste des questions probables, et

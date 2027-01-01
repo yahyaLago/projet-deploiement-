@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrediMaint — Présentation de soutenance</title>
+<!--
+  Support de présentation PrediMaint (18 diapositives).
+  Fichier autonome : aucune police externe, aucun script tiers, images locales
+  dans assets/. Navigation : fleches, Espace, PageUp/PageDown, Home/End ;
+  F = plein ecran, N = notes orateur, O = sommaire, impression = PDF.
+  Le contenu detaille (a dire, questions) reste dans docs/presentation.md.
+-->
+<style>
+  :root {
+    --papier: #f2ebdc;
+    --papier-2: #e9dfca;
+    --carte: #fffdf8;
+    --encre: #13263a;
+    --encre-2: #1d3a55;
+    --douce: #4a5a6b;
+    --bord: #d8cdb8;
+    --orange: #d9480f;
+    --orange-2: #b83a08;
+    --orange-clair: #fbe4d8;
+    --vert: #246b4e;
+    --vert-clair: #e2f0e8;
+    --jaune: #9a6700;
+    --jaune-clair: #fbf0d5;
+    --rouge: #b23a2f;
+    --rouge-clair: #fbe3df;
+    --violet: #5b3f99;
+    --violet-clair: #ece3fb;
+    --serif: "Rockwell", "Bookman Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: "Candara", "Aptos", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+    --label: "Bahnschrift", "Franklin Gothic Medium", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background:
+      radial-gradient(circle at 20% 10%, rgba(217, 72, 15, .22), transparent 42%),
+      radial-gradient(circle at 85% 90%, rgba(36, 107, 78, .28), transparent 48%),
+      #0a1624;
+    color: var(--encre);
+    font-family: var(--sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* --- Scene 16:9 mise a l'echelle -------------------------------------- */
+  .scene {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 1280px;
+    height: 720px;
+    transform: translate(-50%, -50%);
+    transform-origin: center center;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08);
+    background: var(--papier);
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 42px 62px 56px;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(16px) scale(.992);
+    transition: opacity .45s ease, transform .45s ease;
+  }
+  .slide.actif {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    z-index: 2;
+  }
+
+  /* --- Themes : fonds, rubans, filigranes ------------------------------- */
+  .theme-clair {
+    background:
+      radial-gradient(circle at 10% 6%, rgba(240, 140, 75, .20), transparent 38%),
+      radial-gradient(circle at 92% 94%, rgba(36, 107, 78, .13), transparent 44%),
+      linear-gradient(135deg, #fdf8ee 0%, #f4ebda 52%, #eddfc9 100%);
+  }
+  .theme-vert {
+    background:
+      radial-gradient(circle at 12% 10%, rgba(79, 195, 139, .24), transparent 40%),
+      radial-gradient(circle at 90% 92%, rgba(36, 107, 78, .20), transparent 46%),
+      linear-gradient(135deg, #f8fbf3 0%, #e7f1e8 52%, #d6e7dc 100%);
+  }
+  .theme-ambre {
+    background:
+      radial-gradient(circle at 14% 12%, rgba(255, 196, 87, .38), transparent 42%),
+      radial-gradient(circle at 88% 90%, rgba(217, 72, 15, .22), transparent 48%),
+      linear-gradient(135deg, #fff9ec 0%, #fbe6d6 54%, #f4d0b8 100%);
+  }
+  .theme-ardoise {
+    background:
+      radial-gradient(circle at 85% 8%, rgba(96, 165, 250, .26), transparent 42%),
+      radial-gradient(circle at 8% 95%, rgba(45, 212, 191, .16), transparent 44%),
+      linear-gradient(135deg, #f4f7fb 0%, #e1e9f2 54%, #cfdbe8 100%);
+  }
+  .theme-violet {
+    background:
+      radial-gradient(circle at 12% 88%, rgba(139, 92, 246, .22), transparent 44%),
+      radial-gradient(circle at 88% 8%, rgba(217, 72, 15, .16), transparent 40%),
+      linear-gradient(135deg, #faf7fe 0%, #ebe3f8 55%, #ddd2f0 100%);
+  }
+  .theme-nuit {
+    color: #f6efe2;
+    background:
+      radial-gradient(circle at 82% 12%, rgba(240, 140, 75, .34), transparent 44%),
+      radial-gradient(circle at 10% 92%, rgba(56, 189, 248, .22), transparent 46%),
+      linear-gradient(140deg, #0a1828 0%, #12263c 46%, #1b3a58 100%);
+  }
+  .theme-titre {
+    color: #f8f1e4;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(240, 140, 75, .38), transparent 46%),
+      radial-gradient(circle at 12% 86%, rgba(56, 189, 248, .26), transparent 42%),
+      radial-gradient(circle at 88% 82%, rgba(36, 107, 78, .38), transparent 46%),
+      linear-gradient(145deg, #081524 0%, #11243a 48%, #1b3650 100%);
+  }
+  .theme-clair::before, .theme-vert::before, .theme-ambre::before,
+  .theme-ardoise::before, .theme-violet::before {
+    content: "";
+    position: absolute; left: 0; right: 0; top: 0; height: 7px;
+    background: repeating-linear-gradient(135deg, var(--orange) 0 18px, #f3b27f 18px 36px);
+    opacity: .92;
+  }
+  .theme-nuit::before, .theme-titre::before {
+    content: "";
+    position: absolute; left: 0; right: 0; top: 0; height: 6px;
+    background: linear-gradient(90deg, #d9480f, #f0a35e 30%, #f5d9a8 50%, #4fc38b 72%, #2f7fb8 100%);
+  }
+  .slide::after {
+    content: "";
+    position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(19, 38, 58, .10) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+    opacity: .55;
+  }
+  .theme-nuit::after, .theme-titre::after {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    opacity: 1;
+  }
+  .filigrane {
+    position: absolute;
+    right: 26px;
+    bottom: 8px;
+    font-family: var(--serif);
+    font-size: 280px;
+    line-height: 1;
+    color: rgba(19, 38, 58, .055);
+    pointer-events: none;
+    user-select: none;
+  }
+  .theme-nuit .filigrane, .theme-titre .filigrane { color: rgba(255, 255, 255, .055); }
+
+  /* --- En-tete des diapositives ----------------------------------------- */
+  .entete { position: relative; z-index: 2; text-align: center; margin-bottom: 16px; }
+  .kicker {
+    font-family: var(--label);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    color: var(--orange-2);
+    margin-bottom: 6px;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .7);
+  }
+  .theme-nuit .kicker { color: #f3a36b; text-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+  h1.titre {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 44px;
+    line-height: 1.08;
+    letter-spacing: .01em;
+    color: var(--encre);
+    text-shadow:
+      0 1px 0 rgba(255, 255, 255, .85),
+      0 4px 6px rgba(19, 38, 58, .22),
+      0 14px 26px rgba(19, 38, 58, .20);
+  }
+  .theme-nuit h1.titre, .theme-titre h1.titre {
+    color: #fffaf0;
+    text-shadow:
+      0 2px 0 rgba(0, 0, 0, .35),
+      0 10px 22px rgba(0, 0, 0, .55),
+      0 0 36px rgba(240, 140, 75, .30);
+  }
+  h1.titre em {
+    font-style: italic;
+    color: var(--orange);
+    text-shadow:
+      0 1px 0 rgba(255, 255, 255, .7),
+      0 6px 12px rgba(217, 72, 15, .30);
+  }
+  .theme-nuit h1.titre em {
+    color: #ffb37a;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, .3), 0 10px 24px rgba(240, 140, 75, .45);
+  }
+  .sous-titre {
+    margin: 8px auto 0;
+    max-width: 980px;
+    font-size: 19px;
+    line-height: 1.36;
+    color: var(--douce);
+    text-align: center;
+  }
+  .theme-nuit .sous-titre { color: #c9d6e3; }
+  .sous-titre strong { color: var(--encre); }
+  .theme-nuit .sous-titre strong { color: #fff3e2; }
+
+  /* --- Contenu ----------------------------------------------------------- */
+  .contenu {
+    position: relative; z-index: 2;
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: 14px;
+  }
+  .grille { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .centre { text-align: center; }
+  .carte {
+    position: relative;
+    background: rgba(255, 253, 248, .94);
+    border: 1px solid var(--bord);
+    border-radius: 16px;
+    padding: 16px 18px;
+    box-shadow: 0 12px 26px rgba(19, 38, 58, .10), inset 0 1px 0 #fff;
+    color: var(--encre);
+  }
+  .carte.accent { border-top: 4px solid var(--orange); }
+  .carte.vert { border-top-color: var(--vert); }
+  .carte.jaune { border-top-color: #d99a1e; }
+  .carte.rouge { border-top-color: var(--rouge); }
+  .carte.bleu { border-top-color: #2f7fb8; }
+  .carte.violet { border-top-color: var(--violet); }
+  .carte h3 {
+    margin: 0 0 6px;
+    font-family: var(--serif);
+    font-size: 20px;
+    line-height: 1.15;
+  }
+  .carte p { margin: 0; font-size: 16px; line-height: 1.34; color: #33475b; }
+  .carte p + p { margin-top: 5px; }
+  .carte ul { margin: 4px 0 0; padding-left: 18px; font-size: 16px; line-height: 1.36; color: #33475b; }
+  .carte li + li { margin-top: 3px; }
+  .carte .sym { color: var(--orange); font-weight: 700; margin-right: 4px; }
+  .theme-nuit .carte {
+    background: rgba(255, 253, 248, .08);
+    border-color: rgba(255, 255, 255, .16);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .12);
+    color: #f8f2e7;
+  }
+  .theme-nuit .carte p, .theme-nuit .carte ul { color: #c8d5e2; }
+  .theme-nuit .carte h3 { color: #fff8ec; }
+
+  .pastille {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--label); font-size: 12.5px; font-weight: 600;
+    letter-spacing: .10em; text-transform: uppercase;
+    padding: 4px 11px; border-radius: 999px;
+    border: 1px solid var(--bord); background: #fffdf8; color: var(--encre);
+    white-space: nowrap;
+  }
+  .pastille.orange { background: var(--orange-clair); border-color: #f0b89c; color: var(--orange-2); }
+  .pastille.vert { background: var(--vert-clair); border-color: #a9d3bd; color: var(--vert); }
+  .pastille.jaune { background: var(--jaune-clair); border-color: #e6c98a; color: var(--jaune); }
+  .pastille.rouge { background: var(--rouge-clair); border-color: #e3b0a8; color: var(--rouge); }
+  .pastille.bleu { background: #e3eef8; border-color: #b3cfe6; color: #22597f; }
+  .pastille.violet { background: var(--violet-clair); border-color: #c7b4ea; color: var(--violet); }
+  .theme-nuit .pastille { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); color: #f3ede2; }
+  .theme-nuit .pastille.orange { background: rgba(217, 72, 15, .26); border-color: rgba(240, 140, 75, .5); color: #ffc39b; }
+  .theme-nuit .pastille.vert { background: rgba(36, 107, 78, .34); border-color: rgba(79, 195, 139, .5); color: #a9e6c6; }
+  .theme-nuit .pastille.bleu { background: rgba(47, 127, 184, .30); border-color: rgba(125, 190, 240, .5); color: #b9dcf6; }
+
+  .mono { font-family: var(--mono); }
+  .code {
+    font-family: var(--mono); font-size: 14.5px;
+    background: rgba(19, 38, 58, .08); border: 1px solid rgba(19, 38, 58, .12);
+    border-radius: 6px; padding: 1px 6px; white-space: nowrap;
+  }
+  .theme-nuit .code { background: rgba(0, 0, 0, .30); border-color: rgba(255, 255, 255, .14); color: #ffe0c4; }
+  .accent-orange { color: var(--orange); }
+  .accent-vert { color: var(--vert); }
+  .accent-rouge { color: var(--rouge); }
+
+  /* --- Tableaux ---------------------------------------------------------- */
+  table.tableau {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    background: rgba(255, 253, 248, .95);
+    border: 1px solid var(--bord); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 12px 26px rgba(19, 38, 58, .10);
+    font-size: 15px; line-height: 1.28;
+  }
+  table.tableau th {
+    font-family: var(--label); font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    text-align: left; padding: 8px 12px; color: #fffaf0;
+    background: linear-gradient(180deg, #1d3a55, #14263a);
+  }
+  table.tableau td { padding: 7px 12px; border-top: 1px solid #e9e0cf; vertical-align: middle; color: #2c4054; }
+  table.tableau tr:first-child td { border-top: none; }
+  table.tableau td strong { color: var(--encre); }
+  table.tableau .num { font-family: var(--mono); font-size: 14px; }
+
+  /* --- Captures d'ecran -------------------------------------------------- */
+  .capture {
+    position: relative; margin: 0; border-radius: 14px; overflow: hidden;
+    background: #fffbef; border: 1px solid #cfc3ac;
+    box-shadow: 0 20px 44px rgba(19, 38, 58, .24), 0 2px 0 rgba(255, 255, 255, .5) inset;
+  }
+  .capture .barre {
+    height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 12px;
+    background: linear-gradient(180deg, #1f3b56, #142a40); color: #cfe0f0;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .02em;
+  }
+  .capture .barre i { width: 8px; height: 8px; border-radius: 50%; background: #d9480f; display: inline-block; }
+  .capture .barre i:nth-child(2) { background: #e0a42f; }
+  .capture .barre i:nth-child(3) { background: #3fa877; }
+  .capture .barre span { margin-left: 8px; opacity: .85; }
+  .capture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+  .capture .legende {
+    position: absolute; left: 10px; bottom: 10px;
+    background: rgba(19, 38, 58, .86); color: #fdf6e9;
+    font-family: var(--label); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase;
+    padding: 4px 9px; border-radius: 999px; backdrop-filter: blur(4px);
+  }
+
+  /* --- Pied de page et numerotation ------------------------------------- */
+  .pied {
+    position: absolute; left: 62px; right: 62px; bottom: 18px; z-index: 2;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--label); font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase;
+    color: rgba(19, 38, 58, .58);
+  }
+  .pied .centre-pied { letter-spacing: .22em; opacity: .8; }
+  .theme-nuit .pied, .theme-titre .pied { color: rgba(226, 236, 246, .62); }
+  .pied b { font-weight: 600; color: inherit; }
+
+  .barre-bas {
+    display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+    font-size: 15.5px; color: #34495e;
+  }
+  .theme-nuit .barre-bas { color: #c9d7e5; }
+  .filet {
+    height: 3px; border: 0; margin: 0;
+    background: linear-gradient(90deg, transparent, var(--orange), #f0a35e, var(--vert), transparent);
+    border-radius: 999px; opacity: .75;
+  }
+
+  /* --- Elements specifiques --------------------------------------------- */
+  .flux { display: flex; align-items: stretch; justify-content: center; gap: 10px; }
+  .flux .boite {
+    flex: 1; min-width: 0; text-align: center;
+    background: rgba(255, 253, 248, .95); border: 1px solid var(--bord);
+    border-radius: 14px; padding: 12px 10px; box-shadow: 0 10px 22px rgba(19, 38, 58, .10);
+  }
+  .flux .boite .num {
+    display: inline-flex; width: 28px; height: 28px; border-radius: 50%;
+    align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--orange), #f08c4b); color: #fffaf0;
+    font-family: var(--mono); font-size: 14px; font-weight: 700; margin-bottom: 6px;
+    box-shadow: 0 4px 10px rgba(217, 72, 15, .35);
+  }
+  .flux .boite h4 { margin: 0 0 3px; font-family: var(--serif); font-size: 17px; }
+  .flux .boite p { margin: 0; font-size: 14px; line-height: 1.3; color: #3c5064; }
+  .flux .fleche {
+    align-self: center; font-size: 24px; color: var(--orange); font-family: var(--serif); flex: 0 0 auto;
+  }
+  .theme-nuit .flux .boite { background: rgba(255, 253, 248, .08); border-color: rgba(255, 255, 255, .16); color: #f8f2e7; }
+  .theme-nuit .flux .boite p { color: #c8d5e2; }
+
+  .chiffre { font-family: var(--mono); font-weight: 700; font-size: 34px; line-height: 1; color: var(--encre); }
+  .theme-nuit .chiffre { color: #fff6e8; }
+  .legende-chiffre { font-family: var(--label); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #5d6f82; margin-top: 4px; }
+  .theme-nuit .legende-chiffre { color: #a9bccf; }
+
+  .barre-mesure { position: relative; height: 12px; border-radius: 999px; background: #e8dfcd; overflow: hidden; }
+  .barre-mesure > span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, var(--orange), #f08c4b); }
+  .barre-mesure .repere { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--encre); }
+
+  .encart {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px; border-radius: 12px;
+    background: linear-gradient(90deg, rgba(251, 228, 216, .95), rgba(255, 243, 222, .92));
+    border: 1px solid #efc3a6; color: #7d320d; font-size: 16px; line-height: 1.34;
+  }
+  .encart b { color: #6b2607; }
+  .encart.vert { background: linear-gradient(90deg, rgba(226, 240, 232, .96), rgba(244, 250, 240, .94)); border-color: #b6d6c4; color: #1c563e; }
+  .encart.vert b { color: #123f2d; }
+  .encart .sym { font-size: 20px; flex: 0 0 auto; }
+
+  /* --- Noeuds de schema --------------------------------------------------- */
+  .noeud {
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+    font-family: var(--label); font-size: 15px; font-weight: 600; color: #fff8ec;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .14);
+  }
+  .noeud span {
+    display: block; font-family: var(--sans); font-weight: 400;
+    font-size: 12.5px; color: #b9cde0; margin-top: 2px; line-height: 1.28;
+  }
+  .noeud.api {
+    background: linear-gradient(135deg, #d9480f, #b83a08);
+    border-color: #f08c4b;
+  }
+  .noeud.api span { color: #ffe6d4; }
+  .noeud.petit { font-size: 13.5px; padding: 7px 8px; }
+  .fleche-bas { text-align: center; color: #f3a36b; font-size: 16px; line-height: 1; margin: 4px 0; }
+
+  /* --- Listes a puces colorees ------------------------------------------- */
+  .liste-limites { list-style: none; margin: 0; padding: 0; }
+  .liste-limites li {
+    position: relative; padding-left: 22px; margin-bottom: 7px;
+    font-size: 15px; line-height: 1.33; color: #2e4357;
+  }
+  .liste-limites li::before {
+    content: "▸"; position: absolute; left: 0; top: 0; color: var(--orange); font-size: 15px;
+  }
+  .liste-limites li b { color: var(--encre); }
+  .theme-nuit .liste-limites li { color: #c8d5e2; }
+  .theme-nuit .liste-limites li b { color: #fff8ec; }
+
+  /* --- Navigation -------------------------------------------------------- */
+  .ui {
+    position: fixed; right: 22px; bottom: 18px; z-index: 50;
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--label); font-size: 12px; letter-spacing: .08em; color: #e9dfcf;
+    background: rgba(10, 22, 36, .72); border: 1px solid rgba(255, 255, 255, .14);
+    padding: 6px 8px; border-radius: 999px; backdrop-filter: blur(6px);
+    transition: opacity .3s;
+  }
+  .ui button {
+    font: inherit; color: #f8f1e4; background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px;
+    min-width: 30px; height: 30px; padding: 0 10px; cursor: pointer;
+  }
+  .ui button:hover { background: var(--orange); border-color: var(--orange); }
+  .ui .sep { width: 1px; height: 18px; background: rgba(255, 255, 255, .2); }
+  .progres { position: fixed; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .10); z-index: 60; }
+  .progres span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #d9480f, #f0a35e, #4fc38b); transition: width .35s ease; }
+  .aide {
+    position: fixed; left: 22px; bottom: 22px; z-index: 50;
+    font-family: var(--label); font-size: 12px; letter-spacing: .06em; color: #cfdae6;
+    background: rgba(10, 22, 36, .66); border: 1px solid rgba(255, 255, 255, .12);
+    padding: 6px 12px; border-radius: 999px; transition: opacity .6s;
+  }
+  .aide.efface { opacity: 0; pointer-events: none; }
+  .notes-panel {
+    position: fixed; left: 50%; bottom: 68px; transform: translateX(-50%);
+    width: min(1100px, 92vw); max-height: 22vh; overflow: auto; z-index: 55;
+    background: rgba(8, 19, 32, .94); color: #f3ead9; border: 1px solid rgba(240, 140, 75, .45);
+    border-radius: 14px; padding: 12px 18px; font-size: 15px; line-height: 1.45;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
+  }
+  .notes-panel b { font-family: var(--label); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #f3a36b; display: block; margin-bottom: 3px; }
+  .notes-panel p { margin: 0; }
+  .sommaire {
+    position: fixed; inset: 0; z-index: 70; overflow: auto;
+    background: rgba(8, 19, 32, .95); padding: 40px 6vw; color: #f6efe2;
+  }
+  .sommaire h2 { font-family: var(--serif); text-align: center; font-size: 34px; margin: 0 0 22px; text-shadow: 0 8px 20px rgba(0, 0, 0, .5); }
+  .sommaire .grille-som { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 1180px; margin: 0 auto; }
+  .sommaire button {
+    text-align: left; font: inherit; color: #f6efe2; cursor: pointer;
+    background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .15);
+    border-radius: 12px; padding: 12px 14px; display: flex; gap: 12px; align-items: baseline;
+  }
+  .sommaire button:hover { background: rgba(217, 72, 15, .38); border-color: #f08c4b; }
+  .sommaire button b { font-family: var(--mono); color: #f3a36b; font-size: 14px; }
+  .sommaire button span { font-size: 15.5px; line-height: 1.25; }
+
+  /* --- Mode export / mouvement reduit ------------------------------------ */
+  html.export .slide { transition: none !important; }
+  html.export .ui, html.export .aide, html.export .progres { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
+
+  /* --- Impression : chaque diapositive sur sa page ----------------------- */
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    html, body { height: auto; overflow: visible; background: #fff; }
+    .scene { position: static; transform: none !important; width: 1280px; height: auto; box-shadow: none; border-radius: 0; overflow: visible; }
+    .slide {
+      position: relative; inset: auto; width: 1280px; height: 720px;
+      opacity: 1 !important; visibility: visible !important; transform: none !important;
+      page-break-after: always; break-after: page; overflow: hidden;
+    }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
+    .ui, .aide, .progres, .notes-panel, .sommaire { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<main class="scene" id="scene">
+
+  <!-- 01 - Titre --------------------------------------------------------- -->
+  <section class="slide theme-titre" data-titre="PrediMaint en une phrase">
+    <span class="filigrane">◆</span>
+    <div class="contenu centre" style="gap:18px">
+      <div class="kicker" style="color:#f3a36b;font-size:14px">Projet académique · Développement et déploiement d'applications intelligentes · S2</div>
+      <div style="display:flex;justify-content:center;align-items:center;gap:18px">
+        <span style="font-size:22px;color:#f08c4b">◆</span>
+        <h1 class="titre" style="font-size:112px;line-height:.95;letter-spacing:.01em">PrediMaint</h1>
+        <span style="font-size:22px;color:#f08c4b">◆</span>
+      </div>
+      <p style="margin:0;font-family:var(--serif);font-style:italic;font-size:40px;color:#ffd7b8;text-shadow:0 2px 0 rgba(0,0,0,.3),0 12px 28px rgba(0,0,0,.5)">Le risque de panne, en clair.</p>
+      <p style="margin:2px auto 0;max-width:860px;font-size:21px;line-height:1.42;color:#d7e2ec">
+        Six capteurs d'un cycle machine deviennent une probabilité de panne expliquée,
+        un conseil de fiche maintenance — et une décision qui reste humaine.
+      </p>
+      <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-top:6px">
+        <span class="pastille orange">6 capteurs</span>
+        <span style="color:#f08c4b;font-size:18px">→</span>
+        <span class="pastille bleu">1 probabilité</span>
+        <span style="color:#f08c4b;font-size:18px">→</span>
+        <span class="pastille vert">1 décision humaine</span>
+      </div>
+      <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18)">
+        <div style="font-family:var(--label);font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:#f3a36b;margin-bottom:6px">Groupe</div>
+        <div style="font-family:var(--serif);font-size:21px;color:#f8f1e4;letter-spacing:.02em">Yahya BAID <span style="color:#f08c4b">·</span> Ahmed RAOUI <span style="color:#f08c4b">·</span> Wenn BOUKA <span style="color:#f08c4b">·</span> Mazine CHATER</div>
+        <div style="margin-top:10px;display:flex;justify-content:center;gap:10px">
+          <span class="pastille">version 1.0.0 · images v1.0.1</span>
+          <span class="pastille">214 tests hors ligne</span>
+          <span class="pastille">soutenance 2026-2027</span>
+        </div>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> TP Git / S2</span><span class="centre-pied">◆</span><span><b>01</b> / 18</span></div>
+    <div class="notes" hidden>Présenter le projet en une phrase : PrediMaint transforme six mesures d'un cycle machine en probabilité de panne calibrée, avec explication et assistant documentaire. Insister d'emblée : c'est une aide à la décision, jamais un arrêt automatique. Groupe Yahya BAID, Ahmed RAOUI, Wenn BOUKA, Mazine CHATER.</div>
+  </section>
+
+  <!-- 02 - Methodologie et rubriques ------------------------------------ -->
+  <section class="slide theme-clair" data-titre="Méthodologie et rubriques">
+    <span class="filigrane">▸</span>
+    <header class="entete">
+      <div class="kicker">02 · Méthodologie</div>
+      <h1 class="titre">Douze séances, <em>un seul produit</em></h1>
+      <p class="sous-titre">Le sujet n°1 — la panne d'une machine — traverse tout le module : chaque TP a laissé une brique branchée sur l'API.</p>
+    </header>
+    <div class="contenu">
+      <div class="barre-bas" style="gap:8px">
+        <span class="pastille orange">TP1</span><span style="color:#b9ab92">→</span>
+        <span class="pastille">TP2</span><span style="color:#b9ab92">→</span>
+        <span class="pastille">TP3</span><span style="color:#b9ab92">→</span>
+        <span class="pastille">TP4</span><span style="color:#b9ab92">→</span>
+        <span class="pastille">TP5</span><span style="color:#b9ab92">→</span>
+        <span class="pastille">TP6</span><span style="color:#b9ab92">→</span>
+        <span class="pastille">TP7</span><span style="color:#b9ab92">→</span>
+        <span class="pastille">TP8</span><span style="color:#b9ab92">→</span>
+        <span class="pastille">TP9</span><span style="color:#b9ab92">→</span>
+        <span class="pastille jaune">TP10</span>
+        <span style="font-size:14.5px;color:#5b6c7e;margin-left:6px">données, API, UI, Docker, DVC, MLflow, RAG, monitoring, coût, livraison</span>
+      </div>
+      <div class="grille g3">
+        <div class="carte accent">
+          <h3><span class="sym">◆</span>Écrire la décision</h3>
+          <p>Avant de coder : un <b>ADR</b> par choix structurant, numéroté de 001 à 009. Le « pourquoi » reste lisible des mois plus tard.</p>
+        </div>
+        <div class="carte vert">
+          <h3><span class="sym">▸</span>Prouver le comportement</h3>
+          <p><b>214 tests hors ligne</b> : sans Ollama, sans le vrai CSV. Un test par comportement ; la CI les rejoue à chaque poussée.</p>
+        </div>
+        <div class="carte bleu">
+          <h3><span class="sym">●</span>Rejouer la chaîne</h3>
+          <p>GitHub Actions enchaîne <b>ruff, pytest, wheel, DVC, Docker, test de charge</b> et publication des images. Rien ne part sans être vert.</p>
+        </div>
+      </div>
+      <div class="carte" style="padding:12px 18px">
+        <div style="font-family:var(--label);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#7a6a54;margin-bottom:7px;text-align:center">Les rubriques du dossier</div>
+        <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:7px">
+          <span class="pastille">Étude de conception · sections 0 à 11</span>
+          <span class="pastille">Guide simple · comprendre, histoire</span>
+          <span class="pastille">Synthèse TP1 à TP10</span>
+          <span class="pastille">ADR 001 à 009</span>
+          <span class="pastille">Fiche modèle + fiche tarifaire protégée</span>
+          <span class="pastille">Code commenté en français</span>
+        </div>
+        <p style="text-align:center;margin-top:8px;font-size:14.5px">Ne jamais committer données, modèles, secrets ni caches ; chaque livraison est taguée : <span class="code">v1.0</span> · <span class="code">v1.0.0</span> · <span class="code">v1.0.1</span>.</p>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Méthodologie</span><span class="centre-pied">◆</span><span><b>02</b> / 18</span></div>
+    <div class="notes" hidden>On n'a pas construit dix exercices séparés : on a pris le sujet comme un produit et chaque séance a ajouté une brique. Les choix sont écrits dans des ADR, les comportements dans des tests, et la CI vérifie qu'on n'a rien cassé. Résultat : 214 tests passent hors ligne, sans Ollama, sans le vrai CSV.</div>
+  </section>
+
+  <!-- 03 - Problemes -> technologies -------------------------------------- -->
+  <section class="slide theme-ardoise" data-titre="Problèmes → technologies">
+    <span class="filigrane">▲</span>
+    <header class="entete">
+      <div class="kicker">03 · Choix techniques</div>
+      <h1 class="titre">Un problème, <em>une technologie</em>, une raison</h1>
+      <p class="sous-titre">Aucune brique n'est là « parce que c'est à la mode » : chacune répond à une difficulté concrète du projet.</p>
+    </header>
+    <div class="contenu" style="gap:10px">
+      <div class="grille g2" style="gap:9px 14px">
+        <div class="carte accent" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Servir le score à une application <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille orange" style="letter-spacing:.04em">FastAPI + Pydantic</span></h3>
+          <p style="font-size:14.5px">API HTTP typée, validation automatique des relevés, <span class="code">/docs</span> OpenAPI lisible.</p>
+        </div>
+        <div class="carte vert" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Apprendre sur des données tabulaires <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille vert" style="letter-spacing:.04em">scikit-learn · forêt</span></h3>
+          <p style="font-size:14.5px">Non-linéarités et interactions (usure × couple), importance des variables, CPU, pas de GPU.</p>
+        </div>
+        <div class="carte jaune" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Des probabilités = un vrai risque <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille jaune" style="letter-spacing:.04em">calibration Platt</span></h3>
+          <p style="font-size:14.5px">La forêt brute est trop tranchée ; Platt rend les scores honnêtes : Brier 0,0088 → 0,0082.</p>
+        </div>
+        <div class="carte rouge" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Choisir le seuil d'alerte <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille rouge" style="letter-spacing:.04em">coût des erreurs</span></h3>
+          <p style="font-size:14.5px">10 000 DH la panne ratée, 1 500 DH la fausse alerte : décision tracée dans l'ADR 009.</p>
+        </div>
+        <div class="carte bleu" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Rejouer données et modèle <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille bleu" style="letter-spacing:.04em">DVC</span></h3>
+          <p style="font-size:14.5px"><span class="code">dvc repro</span> rejoue <span class="code">download → train</span> ; <span class="code">dvc.lock</span> fige les empreintes SHA-256.</p>
+        </div>
+        <div class="carte violet" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Retrouver un entraînement <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille violet" style="letter-spacing:.04em">MLflow local</span></h3>
+          <p style="font-size:14.5px">Params, métriques, modèle et <span class="code">data_sha256</span> réunis dans un même run.</p>
+        </div>
+        <div class="carte accent" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Deux interfaces, zéro logique dupliquée <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille orange" style="letter-spacing:.04em">Streamlit + HTML/JS</span></h3>
+          <p style="font-size:14.5px">Une seule API : le poste de quart et la console affichent le même score, le même assistant.</p>
+        </div>
+        <div class="carte vert" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Cloner sur un PC propre <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille vert" style="letter-spacing:.04em">Docker Compose</span></h3>
+          <p style="font-size:14.5px"><span class="code">prepare → api → ui + web</span>, healthchecks, sans <span class="code">.env</span> obligatoire.</p>
+        </div>
+        <div class="carte jaune" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Protéger l'accès et les coûts <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille jaune" style="letter-spacing:.04em">clés + rôles + quota</span></h3>
+          <p style="font-size:14.5px">Comparaison en temps constant, 401 / 403, 60 requêtes par minute, 429 + <span class="code">Retry-After</span>.</p>
+        </div>
+        <div class="carte rouge" style="padding:9px 14px">
+          <h3 style="font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Répondre sur les fiches maintenance <span class="mono" style="font-size:12.5px;color:var(--orange-2)">→</span> <span class="pastille rouge" style="letter-spacing:.04em">TF-IDF + Ollama option</span></h3>
+          <p style="font-size:14.5px">Recherche sourcée qui marche hors ligne ; le LLM local n'ajoute que la rédaction.</p>
+        </div>
+      </div>
+      <div class="barre-bas" style="font-size:14px;gap:10px">
+        <span class="pastille">Surveiller → middleware + <span class="code">/stats</span> + <span class="code">/drift</span></span>
+        <span class="pastille">Garantir → pytest + ruff + GitHub Actions</span>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Technologies</span><span class="centre-pied">▲</span><span><b>03</b> / 18</span></div>
+    <div class="notes" hidden>Chaque ligne du tableau est un problème qu'on a rencontré, pas une mode. Par exemple, DVC existe parce que le modèle et le CSV ne sont pas dans Git : on veut pouvoir dire avec quelles données exactes le modèle a été produit. Pour un cluster Kubernetes : Compose suffit pour un poste d'atelier ; l'image est prête pour un orchestrateur si le besoin vient.</div>
+  </section>
+
+  <!-- 04 - Les donnees ---------------------------------------------------- -->
+  <section class="slide theme-vert" data-titre="Les données : pourquoi, traitement">
+    <span class="filigrane">●</span>
+    <header class="entete">
+      <div class="kicker">04 · Données · pourquoi / traitement</div>
+      <h1 class="titre">Peu de pannes, <em>donc un sujet déséquilibré</em></h1>
+      <p class="sous-titre">AI4I 2020 (UCI, CC BY 4.0) : 10 000 cycles machine, 14 colonnes, <strong>339 pannes (3,39 %)</strong>. Un modèle qui dit toujours « pas de panne » aurait déjà 96,6 % d'exactitude.</p>
+    </header>
+    <div class="contenu" style="gap:12px">
+      <div class="grille g2" style="gap:14px">
+        <div class="carte vert" style="padding:12px 18px">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px">
+            <div>
+              <div class="chiffre" style="color:var(--vert)">3,39 %</div>
+              <div class="legende-chiffre">de pannes réelles · 339 / 10 000 cycles</div>
+            </div>
+            <div style="text-align:right;font-size:14px;color:#4b5f70;line-height:1.35"><b>68 pannes</b> dans le test (2 000 cycles)<br>8 000 cycles d'entraînement · 271 pannes</div>
+          </div>
+          <div class="barre-mesure" style="margin-top:9px;height:14px;background:#dce9df">
+            <span style="width:3.39%;background:linear-gradient(90deg,var(--orange),#f08c4b)"></span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:var(--label);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5f7265;margin-top:4px"><span>■ 339 pannes</span><span>9 661 cycles sains</span></div>
+        </div>
+        <div class="carte vert" style="padding:12px 18px">
+          <div style="font-family:var(--label);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#5f7265;margin-bottom:6px">Cinq mécanismes physiques · pourquoi ce jeu</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+            <span class="pastille orange">TWF 46</span>
+            <span class="pastille bleu">HDF 115</span>
+            <span class="pastille violet">PWF 95</span>
+            <span class="pastille rouge">OSF 98</span>
+            <span class="pastille">RNF 19</span>
+          </div>
+          <p style="font-size:14.5px">Jeu de référence du sujet, simulé mais crédible, <b>public donc reproductible</b> (SHA-256 vérifié, versionné par DVC), assez grand pour un test sérieux.</p>
+        </div>
+      </div>
+      <div class="flux">
+        <div class="boite"><span class="num">1</span><h4>Télécharger</h4><p>Archive UCI vérifiée SHA-256 ; le CSV reste hors Git.</p></div>
+        <div class="fleche">→</div>
+        <div class="boite"><span class="num">2</span><h4>Nettoyer</h4><p>0 valeur manquante ; identifiants et colonnes TWF / HDF… écartés : ce serait une fuite de la réponse.</p></div>
+        <div class="fleche">→</div>
+        <div class="boite"><span class="num">3</span><h4>Fabriquer</h4><p>Type L/M/H en 2 indicatrices ; + écart thermique, puissance, usure × couple.</p></div>
+        <div class="fleche">→</div>
+        <div class="boite"><span class="num">4</span><h4>Découper</h4><p>80 / 20 stratifié, graine 42 ; le test (68 pannes) ne sert jamais à régler seuil ni calibration.</p></div>
+      </div>
+      <div class="encart vert"><span class="sym">◆</span><span><b>10 variables</b> = 5 capteurs bruts + 2 indicatrices de type + 3 variables physiques : <span class="code">temp_diff_k</span> = process − air · <span class="code">power_w</span> = couple × vitesse × 2π / 60 · <span class="code">wear_torque</span> = usure × couple.</span></div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Données</span><span class="centre-pied">●</span><span><b>04</b> / 18</span></div>
+    <div class="notes" hidden>Le jeu est très déséquilibré : 3,4 % de pannes. C'est pour ça que l'exactitude est trompeuse : un modèle qui dit toujours « pas de panne » a déjà 96,6 % d'exactitude. On a donc ajouté des variables physiques utiles (écart thermique, puissance, usure × couple) et on juge le modèle sur le rappel, le F2 et le coût. Les colonnes TWF, HDF, etc. sont les étiquettes du mode de panne, connues seulement après la panne : les utiliser serait une fuite.</div>
+  </section>
+
+  <!-- 05 - Le modele ------------------------------------------------------ -->
+  <section class="slide theme-nuit" data-titre="Le modèle : pourquoi, métriques">
+    <span class="filigrane">◆</span>
+    <header class="entete">
+      <div class="kicker">05 · Modèle · pourquoi / métriques</div>
+      <h1 class="titre">Une forêt calibrée, <em>jugée sur ce qui compte</em></h1>
+      <p class="sous-titre"><strong>RandomForestClassifier</strong> (300 arbres, <span class="code">min_samples_leaf=2</span>, <span class="code">class_weight=balanced_subsample</span>) + <strong>calibration Platt</strong> apprise sur les probabilités hors pli.</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille" style="grid-template-columns: .92fr 1.55fr;gap:14px">
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="carte accent" style="padding:12px 16px">
+            <h3 style="font-size:19px"><span class="sym">◆</span>Pourquoi une forêt aléatoire ?</h3>
+            <ul style="font-size:15px">
+              <li>Données tabulaires, petite taille : pas besoin de deep learning.</li>
+              <li>Relations non linéaires et interactions (usure × couple).</li>
+              <li>Peu de réglages, importance des variables lisible.</li>
+              <li>Entraînement en secondes sur CPU, sans GPU.</li>
+            </ul>
+          </div>
+          <div class="carte bleu" style="padding:11px 16px">
+            <h3 style="font-size:17.5px"><span class="sym">▸</span>Le témoin : régression logistique</h3>
+            <p style="font-size:15px">Rappel <b>0,603</b> et F2 <b>0,499</b> : très loin de la forêt (F2 0,853). Elle reste dans les tests comme baseline de référence.</p>
+          </div>
+        </div>
+        <div class="grille g3" style="gap:10px">
+          <div class="carte vert" style="padding:11px 13px">
+            <div class="chiffre" style="color:#8ee0b8;font-size:31px">0,853</div>
+            <div class="legende-chiffre" style="color:#b9cde0">Rappel</div>
+            <p style="font-size:13.5px;margin-top:4px">58 pannes détectées sur 68. Critère ≥ 0,85 : on ne veut pas rater.</p>
+          </div>
+          <div class="carte vert" style="padding:11px 13px">
+            <div class="chiffre" style="color:#8ee0b8;font-size:31px">0,853</div>
+            <div class="legende-chiffre" style="color:#b9cde0">Précision</div>
+            <p style="font-size:13.5px;margin-top:4px">58 vraies alertes sur 68 : une alerte sur six est une fausse alerte (0,52 % des cycles sains).</p>
+          </div>
+          <div class="carte accent" style="padding:11px 13px">
+            <div class="chiffre" style="color:#ffc39b;font-size:31px">0,853</div>
+            <div class="legende-chiffre" style="color:#b9cde0">F2 · critère ≥ 0,80</div>
+            <p style="font-size:13.5px;margin-top:4px">Privilégie le rappel (β = 2) ; gain <b>+0,354</b> sur la baseline.</p>
+          </div>
+          <div class="carte bleu" style="padding:11px 13px">
+            <div class="chiffre" style="color:#b9dcf6;font-size:31px">0,869</div>
+            <div class="legende-chiffre" style="color:#b9cde0">PR-AUC</div>
+            <p style="font-size:13.5px;margin-top:4px">Qualité du classement, indépendante du seuil : le bon ordre des risques.</p>
+          </div>
+          <div class="carte violet" style="padding:11px 13px">
+            <div class="chiffre" style="color:#d9c8ff;font-size:31px">0,971</div>
+            <div class="legende-chiffre" style="color:#b9cde0">ROC-AUC</div>
+            <p style="font-size:13.5px;margin-top:4px">Séparation globale panne / pas panne ; moins parlant en cas de fort déséquilibre.</p>
+          </div>
+          <div class="carte jaune" style="padding:11px 13px">
+            <div class="chiffre" style="color:#ffe2a3;font-size:31px">0,0082</div>
+            <div class="legende-chiffre" style="color:#b9cde0">Brier (calibré)</div>
+            <p style="font-size:13.5px;margin-top:4px">Un score de 0,80 veut dire 80 % de risque : 0,0088 avant Platt, 0,0082 après.</p>
+          </div>
+        </div>
+      </div>
+      <div class="barre-bas" style="gap:12px;font-size:14.5px">
+        <span class="pastille">Matrice : TP 58 · FP 10 · FN 10 · TN 1 922</span>
+        <span class="pastille rouge">10 pannes ratées sur 68 · à dire avant qu'on le demande</span>
+        <span class="pastille">Calibration isotone : Brier 0,00739 mais rappel 0,838 &lt; 0,85 → non retenue</span>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Modèle</span><span class="centre-pied">◆</span><span><b>05</b> / 18</span></div>
+    <div class="notes" hidden>La forêt aléatoire est adaptée à des données tabulaires de petite taille avec des relations non linéaires. On la calibre avec Platt pour que la probabilité soit utilisable comme un risque. On regarde surtout le rappel et le F2 (on ne veut pas rater de panne), la PR-AUC pour le classement, le Brier pour la calibration. Le rappel plafonne à 0,853 : sur 68 pannes du test, 10 échappent au modèle, notamment des RNF et des cas limites.</div>
+  </section>
+
+  <!-- 06 - Pourquoi 0,27 -------------------------------------------------- -->
+  <section class="slide theme-ambre" data-titre="Pourquoi le seuil 0,27 ?">
+    <span class="filigrane">▲</span>
+    <header class="entete">
+      <div class="kicker">06 · Seuil de décision · coût des erreurs</div>
+      <h1 class="titre">Pourquoi <em>0,27</em> ? Un arbitrage entre deux coûts</h1>
+      <p class="sous-titre">Le seuil n'est pas un réglage arbitraire : il découle du coût des erreurs et des critères du cahier des charges (ADR 009).</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille g3" style="gap:12px">
+        <div class="carte rouge" style="padding:10px 15px">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><h3 style="font-size:17px;margin:0">Panne ratée <span style="font-family:var(--mono);font-size:13px">(FN)</span></h3><span class="chiffre" style="font-size:26px;color:var(--rouge)">10 000 DH</span></div>
+          <p style="font-size:14px;margin-top:3px">Arrêt non planifié, pièces, immobilisation : l'erreur qui coûte cher.</p>
+        </div>
+        <div class="carte jaune" style="padding:10px 15px">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><h3 style="font-size:17px;margin:0">Fausse alerte <span style="font-family:var(--mono);font-size:13px">(FP)</span></h3><span class="chiffre" style="font-size:26px;color:var(--jaune)">1 500 DH</span></div>
+          <p style="font-size:14px;margin-top:3px">Vérification inutile, main d'œuvre mobilisée : gênant mais récupérable.</p>
+        </div>
+        <div class="carte accent" style="padding:10px 15px">
+          <div class="kicker" style="margin:0 0 2px;text-align:left">Seuil théorique</div>
+          <div style="font-family:var(--mono);font-size:15px;font-weight:700;color:var(--encre);white-space:nowrap">1 500 / (10 000 + 1 500) <span style="color:var(--orange)">≈ 0,130</span></div>
+          <p style="font-size:14px;margin-top:3px">Le point d'équilibre mathématique des deux coûts — pas forcément celui qu'on garde.</p>
+        </div>
+      </div>
+
+      <div class="carte" style="padding:14px 22px 8px">
+        <div style="position:relative;height:92px;margin:0 12px">
+          <div style="position:absolute;left:0;right:0;top:40px;height:12px;border-radius:999px;background:linear-gradient(90deg,#246b4e 0%,#8aa63a 28%,#e0a42f 48%,#d9480f 58%,#b23a2f 100%);box-shadow:inset 0 1px 2px rgba(0,0,0,.25)"></div>
+          <!-- 0,130 -->
+          <div style="position:absolute;left:26%;top:34px;width:3px;height:24px;background:#1c3a55;transform:translateX(-50%)"></div>
+          <div style="position:absolute;left:26%;top:62px;transform:translateX(-50%);text-align:center;font-size:13px;line-height:1.2;color:#4b5d70;white-space:nowrap"><b style="font-family:var(--mono)">0,130</b><br>théorique</div>
+          <!-- 0,27 retenu -->
+          <div style="position:absolute;left:54%;top:28px;width:5px;height:36px;background:var(--orange);transform:translateX(-50%);border-radius:3px;box-shadow:0 0 0 4px rgba(217,72,15,.18)"></div>
+          <div style="position:absolute;left:54%;top:0;transform:translateX(-50%);text-align:center;white-space:nowrap"><span class="pastille orange" style="font-size:12px"><b style="font-family:var(--mono);font-size:14px">0,27</b> retenu · F2 en validation croisée</span></div>
+          <!-- 0,31 -->
+          <div style="position:absolute;left:62%;top:34px;width:3px;height:24px;background:#7a3a16;transform:translateX(-50%)"></div>
+          <div style="position:absolute;left:62%;top:62px;transform:translateX(-50%);text-align:center;font-size:13px;line-height:1.2;color:#4b5d70;white-space:nowrap"><b style="font-family:var(--mono)">0,31</b> · 110 500 DH<br>mais choisi sur le test</div>
+          <!-- 0,37 -->
+          <div style="position:absolute;left:74%;top:34px;width:3px;height:24px;background:#7a2a22;transform:translateX(-50%)"></div>
+          <div style="position:absolute;left:74%;top:62px;transform:translateX(-50%);text-align:center;font-size:13px;line-height:1.2;color:#4b5d70;white-space:nowrap"><b style="font-family:var(--mono)">0,37</b> · coût minimum<br>rappel 0,845 &lt; 0,85</div>
+        </div>
+      </div>
+
+      <div class="grille g3" style="gap:12px">
+        <div class="carte vert" style="padding:10px 15px">
+          <h3 style="font-size:16.5px"><span class="sym">◆</span>Ce qu'on garde</h3>
+          <p style="font-size:14.5px"><b>0,27</b> tient les deux critères : rappel ≥ 0,85 et F2 ≥ 0,80 (rappel 0,849 en validation) et reste proche du minimum de coût.</p>
+        </div>
+        <div class="carte accent" style="padding:10px 15px">
+          <h3 style="font-size:16.5px"><span class="sym">●</span>Ce qu'il coûte</h3>
+          <p style="font-size:14.5px">Sur 2 000 cycles : 10 FN + 10 FP = <b>115 000 DH</b>. À 0,31 : 110 500 DH (−3,9 %), mais le choisir sur le test serait du surajustement.</p>
+        </div>
+        <div class="carte bleu" style="padding:10px 15px">
+          <h3 style="font-size:16.5px"><span class="sym">▸</span>Si l'atelier change les coûts</h3>
+          <p style="font-size:14.5px"><span class="code">python -m predimaint.evaluation</span> rejoue le balayage et le seuil se recalcule. Jamais à la main.</p>
+        </div>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Seuil 0,27</span><span class="centre-pied">▲</span><span><b>06</b> / 18</span></div>
+    <div class="notes" hidden>On ne choisit pas le seuil sur le F1 ni sur le test : on le choisit sur la validation croisée avec le coût des erreurs, puis on le vérifie sur le test. Le seuil théorique 0,130 vient des coûts (1 500 / 11 500). On retient 0,27 parce que 0,37 minimiserait le coût mais ferait passer le rappel sous 85 %, ce que le cahier des charges refuse. 0,31 coûte un peu moins cher mais le choisir sur le test serait du surajustement.</div>
+  </section>
+
+  <!-- 07 - MLflow et DVC -------------------------------------------------- -->
+  <section class="slide theme-violet" data-titre="MLflow et DVC : la traçabilité">
+    <span class="filigrane">▸</span>
+    <header class="entete">
+      <div class="kicker">07 · Traçabilité · deux outils, un lien</div>
+      <h1 class="titre">DVC dit <em>comment</em>, MLflow dit <em>ce qui s'est passé</em></h1>
+      <p class="sous-titre">Le CSV et le modèle ne sont pas dans Git. On peut pourtant dire exactement avec quelles données et quels réglages un modèle a été produit.</p>
+    </header>
+    <div class="contenu" style="gap:12px">
+      <div class="grille g2" style="gap:14px">
+        <div class="carte bleu" style="padding:14px 18px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px">
+            <h3 style="font-size:22px;margin:0"><span class="sym">▸</span>DVC · versionner données et pipeline</h3>
+            <span class="pastille bleu">dvc.yaml + dvc.lock</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin:8px 0 10px;font-family:var(--mono);font-size:13.5px">
+            <span class="code" style="padding:5px 10px">download</span><span style="color:var(--orange);font-size:18px">→</span>
+            <span class="code" style="padding:5px 10px">train</span><span style="color:var(--orange);font-size:18px">→</span>
+            <span class="code" style="padding:5px 10px">reports/metrics.json</span>
+          </div>
+          <ul style="font-size:15.5px">
+            <li><span class="code">dvc repro</span> rejoue les étapes si le code, <span class="code">params.yaml</span> ou les données changent.</li>
+            <li><span class="code">dvc.lock</span>, suivi dans Git, fige les empreintes des entrées et sorties.</li>
+            <li><span class="code">dvc metrics show</span> relit les métriques ; stockage distant MinIO local pour <span class="code">push</span> / <span class="code">pull</span>.</li>
+            <li>En CI, le job DVC rejoue toute la chaîne puis pousse et restaure depuis un stockage local au runner.</li>
+          </ul>
+        </div>
+        <div class="carte accent" style="padding:14px 18px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px">
+            <h3 style="font-size:22px;margin:0"><span class="sym">◆</span>MLflow · retrouver chaque entraînement</h3>
+            <span class="pastille orange">run rf-1.0.0</span>
+          </div>
+          <ul style="font-size:15.5px">
+            <li>Expérience <span class="code">predimaint</span>, stockage <span class="code">sqlite:///mlflow.db</span> local, non commité.</li>
+            <li><b>Paramètres</b> : <span class="code">n_estimators</span>, <span class="code">min_samples_leaf</span>, <span class="code">seuil</span>, <span class="code">calibration</span>, <span class="code">data_sha256</span>…</li>
+            <li><b>Métriques</b> : toutes celles du bundle (<span class="code">test_*</span>) et celles de la baseline logistique.</li>
+            <li><b>Modèle</b> : artefact rechargeable par <span class="code">mlflow.sklearn.load_model("runs:/&lt;id&gt;/model")</span>.</li>
+            <li>Lecture : <span class="code">mlflow ui --backend-store-uri sqlite:///mlflow.db</span>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="encart"><span class="sym">●</span><span><b>Le lien entre les deux mondes :</b> la même empreinte <span class="code">data_sha256</span> du tableau se retrouve dans <span class="code">dvc.lock</span>, dans le bundle <span class="code">model.joblib</span> et dans le run MLflow. MLflow reste un outil d'entraînement, pas un service de l'API ; l'API expose <span class="code">GET /model</span> pour la version et les métriques du modèle chargé.</span></div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> MLflow et DVC</span><span class="centre-pied">▸</span><span><b>07</b> / 18</span></div>
+    <div class="notes" hidden>Le modèle et le CSV ne sont pas dans Git. DVC dit comment les reconstruire, MLflow dit ce qui s'est passé pendant l'entraînement. Le bundle model.joblib contient aussi l'empreinte des données et le seuil, pour qu'une prédiction sache avec quel modèle elle a été produite.</div>
+  </section>
+
+  <!-- 08 - Architecture et limites ---------------------------------------- -->
+  <section class="slide theme-ardoise" data-titre="Architecture et limites">
+    <span class="filigrane">◆</span>
+    <header class="entete">
+      <div class="kicker">08 · Architecture</div>
+      <h1 class="titre">Deux interfaces, <em>une API</em>, des fichiers</h1>
+      <p class="sous-titre">Chaque couche a un rôle ; tout ce qui se calcule — score, explication, réponse documentaire — passe par l'API.</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille" style="grid-template-columns:1.22fr 1fr;gap:14px">
+        <div class="carte" style="padding:13px 15px;background:linear-gradient(150deg,#0e2136,#173552);border-color:#28486b;color:#eef4f8;box-shadow:0 18px 36px rgba(19,38,58,.28)">
+          <div class="grille g2" style="gap:10px">
+            <div class="noeud">Poste de quart · web<span>localhost:5500 · HTML/JS · fetch + X-API-Key</span></div>
+            <div class="noeud">Console · Streamlit<span>localhost:8501 · httpx + X-API-Key</span></div>
+          </div>
+          <div class="fleche-bas">▼ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ▼</div>
+          <div class="noeud api">API FastAPI · port 8000<span>clés, rôles, quota, validation Pydantic<br><b style="font-family:var(--mono);font-size:12px">/predict · /explain · /assistant · /incident · /stats · /drift · /health · /me · /model</b></span></div>
+          <div class="fleche-bas">▼ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ▼ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ▼</div>
+          <div class="grille g3" style="gap:8px">
+            <div class="noeud petit" style="background:rgba(79,195,139,.16);border-color:rgba(79,195,139,.45)">models/model.joblib<span>lecture seule · bundle + seuil</span></div>
+            <div class="noeud petit" style="background:rgba(240,140,75,.16);border-color:rgba(240,140,75,.45)">logs/predictions.jsonl<span>écrit à chaque /predict</span></div>
+            <div class="noeud petit" style="background:rgba(125,190,240,.16);border-color:rgba(125,190,240,.45)">index/<span>embeddings RAG</span></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:10px;margin-top:9px;font-size:12.5px;color:#b9cde0">
+            <span><b style="color:#a9e6c6">prepare</b> → télécharge, entraîne si le modèle manque</span>
+            <span><b style="color:#ffc39b">Ollama</b> (hôte : 11434) et <b>MLflow / DVC</b> : optionnels, hors service</span>
+          </div>
+        </div>
+        <div class="carte accent" style="padding:13px 16px">
+          <h3 style="font-size:20px;margin-bottom:7px"><span class="sym">▲</span>Ce qu'on assume</h3>
+          <ul class="liste-limites">
+            <li><b>Pas de TLS ni d'annuaire :</b> clés en variables d'environnement, comparées en temps constant — pas de rotation centralisée.</li>
+            <li><b>Quota en mémoire, par processus :</b> remis à zéro au redémarrage ; plusieurs workers exigeraient Redis ou un reverse proxy.</li>
+            <li><b>Un seul worker API :</b> suffisant pour l'atelier et la démo, pas pour une usine entière.</li>
+            <li><b>Pas de Kubernetes :</b> Compose suffit pour quatre services ; l'image est prête pour un orchestrateur si le besoin vient.</li>
+            <li><b>Ollama lourd sur CPU (6 à 9 s) et optionnel :</b> sans lui, TF-IDF et prédiction restent disponibles.</li>
+            <li><b>Fichiers locaux, pas de base de données :</b> logs/ et index/ survivent aux redémarrages ; la démo tourne sur la machine du groupe.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="barre-bas" style="font-size:14px">
+        <span class="pastille bleu">Charge : 100 requêtes · 100 % HTTP 200 · p95 66,8 ms pour un critère de 150 ms</span>
+        <span class="pastille">Modèle hors Git : volume remplaçable sans reconstruire l'image</span>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Architecture</span><span class="centre-pied">◆</span><span><b>08</b> / 18</span></div>
+    <div class="notes" hidden>L'architecture tient en trois couches : interfaces, API, fichiers persistants. Ce qui est volontairement simple : quatre services Docker, des fichiers pour les journaux et l'index, pas de base de données. Les limites sont écrites : sans TLS, le quota vit en mémoire, et un seul worker. On préfère annoncer les limites nous-mêmes : c'est plus crédible, et c'est dans la fiche du modèle et l'étude de conception.</div>
+  </section>
+
+  <!-- 09 - Frontend -------------------------------------------------------- -->
+  <section class="slide theme-clair" data-titre="Frontend : deux interfaces, deux rôles">
+    <span class="filigrane">▸</span>
+    <header class="entete">
+      <div class="kicker">09 · Frontend documenté</div>
+      <h1 class="titre">Deux interfaces, <em>deux rôles</em>, un seul moteur</h1>
+      <p class="sous-titre">Même thème « atelier / carnet de maintenance », mêmes appels API : le poste de quart explique, la console exécute.</p>
+    </header>
+    <div class="contenu" style="gap:12px">
+      <div class="grille g2" style="gap:16px">
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <figure class="capture" style="height:258px">
+            <div class="barre"><i></i><i></i><i></i><span>localhost:5500 · poste de quart</span></div>
+            <img src="assets/web-accueil.png" alt="Page d'accueil du poste de quart PrediMaint" style="height:calc(100% - 26px)">
+            <figcaption class="legende">Poste de quart · page publique</figcaption>
+          </figure>
+          <div class="carte accent" style="padding:11px 15px">
+            <h3 style="font-size:18px;margin-bottom:4px">Poste de quart · <span class="mono" style="font-size:13px;font-weight:400">web/index.html</span></h3>
+            <ul style="font-size:14.5px">
+              <li>Page d'accueil publique : hero, bandeau vivant <span class="code">/health</span> + <span class="code">/stats</span> toutes les 15 s.</li>
+              <li>Parcours <b>Relever → Comparer → Décider</b>, 5 scénarios, comparateur en direct, 5 mécanismes de panne, assistant.</li>
+              <li>Un seul fichier HTML/CSS/JS, <span class="code">fetch</span> + CORS, boutons de clé de démo et <span class="code">GET /me</span>.</li>
+            </ul>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <figure class="capture" style="height:258px">
+            <div class="barre"><i></i><i></i><i></i><span>localhost:8501 · console de maintenance</span></div>
+            <img src="assets/console-prediction.png" alt="Console Streamlit PrediMaint après connexion" style="height:calc(100% - 26px)">
+            <figcaption class="legende">Console · poste opérationnel</figcaption>
+          </figure>
+          <div class="carte vert" style="padding:11px 15px">
+            <h3 style="font-size:18px;margin-bottom:4px">Console · <span class="mono" style="font-size:13px;font-weight:400">ui/app.py</span></h3>
+            <ul style="font-size:14.5px">
+              <li>Poste de travail après connexion : écran de connexion, bandeau compact seuil + état API.</li>
+              <li>4 onglets : <b>Prédiction</b> (score, facteurs, <span class="code">/explain</span>, comparateur après calcul), <b>Incident</b>, <b>Données</b>, <b>Supervision</b>.</li>
+              <li>Streamlit + client httpx ; clés et rôles identiques ; tarifs et réindexation réservés à l'admin.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="encart vert"><span class="sym">◆</span><span><b>Zéro redondance :</b> une seule logique de score dans l'API ; les erreurs 422 sont traduites en français (<span class="code">_formater_detail</span>, <span class="code">formaterDetail</span>) ; aucune police externe, symboles non-emoji (● ◆ ▲ ▸ ▾ › × ·) et SVG inline.</span></div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Frontend</span><span class="centre-pied">▸</span><span><b>09</b> / 18</span></div>
+    <div class="notes" hidden>Les deux interfaces se ressemblent parce qu'elles partagent le même thème, mais elles n'ont pas le même rôle. Le poste de quart est la page d'accueil qu'on montre à l'atelier : il explique, compare en direct et interroge les fiches. La console va droit au poste : prédire, expliquer, superviser. Pourquoi deux interfaces ? Le client web répond au TP2 (fetch + CORS, léger, sans installation) et Streamlit répond au TP3 et porte les outils complets.</div>
+  </section>
+
+  <!-- 10 - Backend et erreurs --------------------------------------------- -->
+  <section class="slide theme-vert" data-titre="Backend : routes, rôles, erreurs">
+    <span class="filigrane">●</span>
+    <header class="entete">
+      <div class="kicker">10 · Backend documenté · erreurs et rôles</div>
+      <h1 class="titre">Un seul endroit calcule le score : <em>l'API</em></h1>
+      <p class="sous-titre">Chaque route a un contrat typé ; chaque erreur a un code propre, visible dans <span class="code">/docs</span> (Swagger OpenAPI).</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille" style="grid-template-columns:1.08fr 1fr;gap:14px">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="carte" style="padding:10px 14px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span class="pastille vert">Public · sans clé</span><span style="font-size:13px;color:#5a6d7e">ni secret ni donnée personnelle</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px"><span class="code">GET /</span><span class="code">GET /health</span><span class="code">GET /model</span><span class="code">GET /dataset/summary</span><span class="code">GET /stats</span><span class="code">GET /drift</span></div>
+          </div>
+          <div class="carte accent" style="padding:10px 14px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span class="pastille orange">Clé requise · technicien ou admin</span><span style="font-size:13px;color:#5a6d7e">en-tête <span class="code">X-API-Key</span></span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px"><span class="code">GET /me</span><span class="code">POST /predict</span><span class="code">POST /explain</span><span class="code">POST /assistant</span><span class="code">POST /incident</span></div>
+            <p style="font-size:13.5px"><b>/me</b> renvoie <span class="code">{nom, role}</span> (401 si clé invalide). <b>/predict</b> : <span class="code">SensorReading</span> → probabilité, alerte, mode probable, facteurs. <b>/assistant</b> : tarifs réservés admin.</p>
+          </div>
+          <div class="carte violet" style="padding:10px 14px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span class="pastille violet">Admin seulement</span><span style="font-size:13px;color:#5a6d7e">403 pour un technicien</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center"><span class="code">POST /assistant/reindex</span><span style="font-size:13.5px">reconstruit l'index sémantique.</span></div>
+          </div>
+          <div class="carte bleu" style="padding:10px 14px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="pastille bleu">Rôles &amp; garde-fous</span><span style="font-size:13px;color:#5a6d7e">clés de démo : <span class="code">technician321</span> · <span class="code">admin321</span></span></div>
+            <p style="font-size:13.5px"><b>Validation</b> <span class="code">extra="forbid"</span> + plages physiques : air 250–350 K · process 250–400 K · vitesse 0–10 000 tr/min · couple 0–500 N·m · usure 0–10 000 min. <b>Quota</b> 60 req/min, 429 + <span class="code">Retry-After</span> ; <b>CORS</b> limité à <span class="code">localhost:5500</span>.</p>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <figure class="capture" style="height:212px">
+            <div class="barre"><i></i><i></i><i></i><span>localhost:8000/docs · Swagger OpenAPI</span></div>
+            <img src="assets/api-swagger.png" alt="Documentation Swagger de l'API PrediMaint" style="height:calc(100% - 26px);object-position:top left">
+            <figcaption class="legende">/docs · 12 routes lisibles</figcaption>
+          </figure>
+          <div class="carte" style="padding:11px 14px">
+            <div style="font-family:var(--label);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6a7b8c;margin-bottom:7px;text-align:center">Des erreurs propres, jamais des piles d'exceptions</div>
+            <div class="grille g2" style="gap:6px 8px">
+              <div style="font-size:13.5px"><span class="pastille rouge" style="font-size:11px">401</span> clé absente ou fausse</div>
+              <div style="font-size:13.5px"><span class="pastille rouge" style="font-size:11px">403</span> rôle insuffisant</div>
+              <div style="font-size:13.5px"><span class="pastille jaune" style="font-size:11px">422</span> relevé hors plages, champ en trop</div>
+              <div style="font-size:13.5px"><span class="pastille jaune" style="font-size:11px">429</span> quota dépassé, <span class="code">Retry-After</span></div>
+              <div style="font-size:13.5px;grid-column:1 / -1"><span class="pastille bleu" style="font-size:11px">503</span> modèle non chargé ou LLM local absent (incident / rédaction)</div>
+            </div>
+            <p style="font-size:13px;margin-top:7px;color:#5a6d7e">Journalisation : une ligne par requête (méthode, chemin, code, durée) + <span class="code">logs/predictions.jsonl</span>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Backend</span><span class="centre-pied">●</span><span><b>10</b> / 18</span></div>
+    <div class="notes" hidden>L'API est le seul endroit où le score est calculé. Chaque route a un contrat typé, et les erreurs sont propres : 401 sans clé, 403 pour un technicien qui demande la réindexation, 422 pour un relevé hors plages, 503 si le modèle ou le LLM manque. Tout est visible dans /docs. Pourquoi /stats et /health publics ? Ils ne contiennent ni donnée personnelle ni secret ; c'est le bandeau vivant du poste de quart et la supervision.</div>
+  </section>
+
+  <!-- 11 - Docker et machine propre --------------------------------------- -->
+  <section class="slide theme-nuit" data-titre="Docker : services et machine propre">
+    <span class="filigrane">▲</span>
+    <header class="entete">
+      <div class="kicker">11 · Déploiement · Docker Compose</div>
+      <h1 class="titre">Cloner sur un PC propre, <em>lancer en une commande</em></h1>
+      <p class="sous-titre">Quatre services, trois images, aucun <span class="code">.env</span> obligatoire : sans fichier, le compose prend les clés de démo.</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille g4" style="gap:11px">
+        <div class="carte accent" style="padding:11px 13px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><span class="pastille orange">01</span><span class="mono" style="font-size:11.5px;color:#ffc39b">tâche unique</span></div>
+          <h3 style="font-size:18.5px">prepare</h3>
+          <p style="font-size:14px">Si <span class="code">models/model.joblib</span> manque : télécharge AI4I (SHA-256), repli synthétique 8 000 cycles sans réseau, entraîne <span class="code">--no-mlflow</span>.</p>
+          <p style="font-size:13px;margin-top:5px;color:#b9cde0">Même image que l'API · pas de port</p>
+        </div>
+        <div class="carte bleu" style="padding:11px 13px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><span class="pastille bleu">02</span><span class="mono" style="font-size:11.5px;color:#b9dcf6">:8000</span></div>
+          <h3 style="font-size:18.5px">api</h3>
+          <p style="font-size:14px">FastAPI / uvicorn ; attend <span class="code">prepare</span> terminé, puis healthcheck. Routes, rôles, quota, journal.</p>
+          <p style="font-size:13px;margin-top:5px;color:#b9cde0">N'embarque ni Streamlit, ni MLflow, ni tests</p>
+        </div>
+        <div class="carte vert" style="padding:11px 13px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><span class="pastille vert">03</span><span class="mono" style="font-size:11.5px;color:#a9e6c6">:8501</span></div>
+          <h3 style="font-size:18.5px">ui</h3>
+          <p style="font-size:14px">Console Streamlit ; attend <span class="code">api</span> sain. Image dédiée <span class="code">Dockerfile.ui</span>.</p>
+          <p style="font-size:13px;margin-top:5px;color:#b9cde0">N'embarque pas scikit-learn</p>
+        </div>
+        <div class="carte jaune" style="padding:11px 13px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><span class="pastille jaune">04</span><span class="mono" style="font-size:11.5px;color:#ffe2a3">:5500</span></div>
+          <h3 style="font-size:18.5px">web</h3>
+          <p style="font-size:14px">Poste de quart statique : <span class="code">python:3.12-slim</span> + <span class="code">./web</span> monté, servi par <span class="code">http.server</span>.</p>
+          <p style="font-size:13px;margin-top:5px;color:#b9cde0">Un fichier HTML/CSS/JS</p>
+        </div>
+      </div>
+      <div class="grille" style="grid-template-columns:1.15fr 1fr;gap:12px">
+        <div class="carte" style="padding:11px 15px;background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.14)">
+          <div style="font-family:var(--label);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#f3a36b;margin-bottom:5px">Sur un clone neuf</div>
+          <div class="mono" style="font-size:13.5px;line-height:1.55;color:#ffe9d6">
+            <div><span style="color:#8ee0b8">$</span> git clone https://github.com/yahyaLago/projet-deploiement-.git</div>
+            <div><span style="color:#8ee0b8">$</span> cd projet-deploiement-/Projet</div>
+            <div><span style="color:#8ee0b8">$</span> docker compose up --build <span style="color:#9fb3c8"># construit et lance prepare → api → ui + web</span></div>
+            <div><span style="color:#8ee0b8">$</span> docker compose pull &amp;&amp; docker compose up <span style="color:#9fb3c8"># images publiées, sans reconstruire</span></div>
+          </div>
+        </div>
+        <div class="carte vert" style="padding:11px 15px">
+          <h3 style="font-size:17.5px"><span class="sym">◆</span>Pourquoi <span class="mono" style="font-size:15px">prepare</span> ?</h3>
+          <p style="font-size:14.5px">Le modèle et le CSV sont <b>hors Git</b>. Sans cette étape, <span class="code">/predict</span> répondrait 503 sur un clone propre. <span class="code">prepare</span> rend le clone <b>réellement clonable</b>.</p>
+          <p style="font-size:13.5px;margin-top:4px">Images publiées par la CI sur tag <span class="code">v*</span> : <span class="code">ghcr.io/yahyalago/predimaint:v1.0.1</span> et <span class="code">predimaint-ui:v1.0.1</span>.</p>
+        </div>
+      </div>
+      <div class="barre-bas" style="font-size:13.5px">
+        <span class="pastille orange">v1.0.1 · interface actuelle + prepare</span>
+        <span class="pastille">v1.0 / v1.0.0 · ancienne interface, jamais déplacés</span>
+        <span class="pastille">Ollama optionnel via <span class="code">host.docker.internal:11434</span></span>
+        <span class="pastille">MinIO / DVC : <span class="code">docker-compose.storage.yml</span> séparé</span>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Docker</span><span class="centre-pied">▲</span><span><b>11</b> / 18</span></div>
+    <div class="notes" hidden>Pour qu'un PC propre puisse cloner et lancer, il fallait régler le cas du modèle absent : le service prepare s'en occupe avant l'API. Sur une machine avec réseau, il télécharge AI4I et vérifie l'empreinte ; sans réseau, il entraîne sur le jeu synthétique. Ensuite api, ui et web démarrent dans l'ordre grâce aux depends_on et au healthcheck. Pourquoi ne pas mettre le modèle dans l'image ? Il est versionné à part (DVC, hors Git) et volumineux : le volume permet de le remplacer sans reconstruire l'image.</div>
+  </section>
+
+  <!-- 12 - Explicabilite -------------------------------------------------- -->
+  <section class="slide theme-clair" data-titre="Explicabilité : pourquoi cette valeur ?">
+    <span class="filigrane">◆</span>
+    <header class="entete">
+      <div class="kicker">12 · Explicabilité · « pourquoi cette valeur ? »</div>
+      <h1 class="titre">Pourquoi cette valeur ? <em>Deux niveaux de lecture</em></h1>
+      <p class="sous-titre">Le modèle montre ce qui pèse : d'abord globalement sur tous les cycles, puis pour un relevé précis avec <span class="code">POST /explain</span>.</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille g2" style="gap:14px">
+        <div class="carte accent" style="padding:13px 17px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <h3 style="font-size:19px;margin:0"><span class="sym">◆</span>Globalement · ce qui compte</h3>
+            <span class="pastille orange">impureté de la forêt</span>
+          </div>
+          <div style="font-family:var(--mono);font-size:13px;line-height:1.2;color:#2c4054">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:170px;text-align:right;font-size:12px">vitesse_rotation</span><span style="flex:1;height:13px;background:#efe6d5;border-radius:999px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:linear-gradient(90deg,#d9480f,#f08c4b)"></span></span><span style="width:44px">0,201</span></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:170px;text-align:right;font-size:12px">couple</span><span style="flex:1;height:13px;background:#efe6d5;border-radius:999px;overflow:hidden"><span style="display:block;width:95%;height:100%;background:linear-gradient(90deg,#d9480f,#f08c4b)"></span></span><span style="width:44px">0,191</span></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:170px;text-align:right;font-size:12px">puissance</span><span style="flex:1;height:13px;background:#efe6d5;border-radius:999px;overflow:hidden"><span style="display:block;width:92%;height:100%;background:linear-gradient(90deg,#d9480f,#f08c4b)"></span></span><span style="width:44px">0,185</span></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:170px;text-align:right;font-size:12px">usure_outil</span><span style="flex:1;height:13px;background:#efe6d5;border-radius:999px;overflow:hidden"><span style="display:block;width:67%;height:100%;background:linear-gradient(90deg,#246b4e,#4fc38b)"></span></span><span style="width:44px">0,134</span></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:170px;text-align:right;font-size:12px">usure × couple</span><span style="flex:1;height:13px;background:#efe6d5;border-radius:999px;overflow:hidden"><span style="display:block;width:60%;height:100%;background:linear-gradient(90deg,#246b4e,#4fc38b)"></span></span><span style="width:44px">0,121</span></div>
+            <div style="display:flex;align-items:center;gap:8px"><span style="width:170px;text-align:right;font-size:12px">écart thermique</span><span style="flex:1;height:13px;background:#efe6d5;border-radius:999px;overflow:hidden"><span style="display:block;width:44%;height:100%;background:linear-gradient(90deg,#2f7fb8,#7dbef0)"></span></span><span style="width:44px">0,089</span></div>
+          </div>
+          <p style="font-size:13.5px;margin-top:8px">Le reste : air 0,047 · process 0,026 · type M 0,006 · type H 0,002. <b>Vitesse, couple et puissance</b> portent l'essentiel du risque.</p>
+        </div>
+        <div class="carte vert" style="padding:13px 17px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px">
+            <h3 style="font-size:20px;margin:0"><span class="sym">▸</span>Pour ce relevé · contributions locales</h3>
+            <span class="pastille rouge">0,8694 · élevée · TWF</span>
+          </div>
+          <p style="font-size:13.5px;margin-bottom:7px"><span class="code">L</span> · 300 / 302 K · 1 200 tr/min · 70 N·m · 240 min d'usure</p>
+          <div style="font-family:var(--mono);font-size:12px;line-height:1.2;color:#2c4054">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="flex:1;height:14px;background:#efe6d5;border-radius:4px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:linear-gradient(90deg,#b83a08,#f08c4b)"></span></span><span style="width:176px;white-space:nowrap;text-align:right">usure × couple <b style="color:var(--orange-2)">+0,4017</b></span></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="flex:1;height:14px;background:#efe6d5;border-radius:4px;overflow:hidden"><span style="display:block;width:78%;height:100%;background:linear-gradient(90deg,#b83a08,#f08c4b)"></span></span><span style="width:176px;white-space:nowrap;text-align:right">couple <b style="color:var(--orange-2)">+0,3132</b></span></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="flex:1;height:14px;background:#efe6d5;border-radius:4px;overflow:hidden"><span style="display:block;width:30%;height:100%;background:linear-gradient(90deg,#b83a08,#f08c4b)"></span></span><span style="width:176px;white-space:nowrap;text-align:right">vitesse <b style="color:var(--orange-2)">+0,1218</b></span></div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="flex:1;height:14px;background:#efe6d5;border-radius:4px;overflow:hidden"><span style="display:block;width:26%;height:100%;background:linear-gradient(90deg,#b83a08,#f08c4b)"></span></span><span style="width:176px;white-space:nowrap;text-align:right">usure outil <b style="color:var(--orange-2)">+0,1041</b></span></div>
+            <div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:14px;background:#efe6d5;border-radius:4px;overflow:hidden;display:flex;justify-content:flex-end"><span style="display:block;width:16%;height:100%;background:linear-gradient(90deg,#4fc38b,#246b4e)"></span></span><span style="width:176px;white-space:nowrap;text-align:right">résidu <b style="color:var(--vert)">−0,0624</b></span></div>
+          </div>
+          <p style="font-size:13.5px;margin-top:8px"><b>Lecture :</b> « l'outil est usé et le couple est élevé » pèse le plus — cohérent avec la règle TWF / OSF, sans prétendre à une cause physique.</p>
+        </div>
+      </div>
+      <div class="encart"><span class="sym">◆</span><span><b>Méthode :</b> probabilité de référence sur le relevé moyen, puis effet de chaque variable par retrait à la moyenne. <span class="code">/explain</span> renvoie les contributions en points de probabilité, le <span class="code">residual</span> et <span class="code">additive: false</span> : la forêt est non linéaire, la somme ne retombe pas exactement sur le score. Ce n'est pas du SHAP exact — c'est une explication du modèle, pas une cause.</span></div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Explicabilité</span><span class="centre-pied">◆</span><span><b>12</b> / 18</span></div>
+    <div class="notes" hidden>Pour répondre à « pourquoi cette valeur ? », on donne d'abord les variables qui comptent en général, puis pour ce relevé précis l'effet de chaque variable. Ici, l'usure combinée au couple ajoute 0,40 point de probabilité : c'est le signal OSF/TWF. On précise toujours que c'est une explication du modèle, pas une cause physique. Pourquoi additive: false ? La forêt est non linéaire : les effets des variables interagissent (usure × couple). Le champ residual donne l'écart.</div>
+  </section>
+
+  <!-- 13 - Monitoring ----------------------------------------------------- -->
+  <section class="slide theme-ardoise" data-titre="Monitoring : latence et santé">
+    <span class="filigrane">●</span>
+    <header class="entete">
+      <div class="kicker">13 · Monitoring · santé et latence</div>
+      <h1 class="titre">Est-ce que ça répond, <em>et assez vite</em> ?</h1>
+      <p class="sous-titre">Un bandeau vivant sur l'accueil, des compteurs dans <span class="code">/stats</span>, un journal par requête : de quoi voir un problème avant l'utilisateur.</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille" style="grid-template-columns:1.45fr 1fr;gap:14px">
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div class="grille g3" style="gap:10px">
+            <div class="carte accent" style="padding:11px 13px">
+              <h3 style="font-size:17px"><span class="sym">▸</span>Journal par requête</h3>
+              <p style="font-size:14px">Un middleware écrit une ligne : méthode, chemin, code HTTP, durée en ms.</p>
+            </div>
+            <div class="carte bleu" style="padding:11px 13px">
+              <h3 style="font-size:17px"><span class="sym">●</span><span class="mono" style="font-size:15px">GET /stats</span></h3>
+              <p style="font-size:14px">Requêtes servies, erreurs 5xx, latence moyenne et p95, répartition par code, compteur de 429.</p>
+            </div>
+            <div class="carte vert" style="padding:11px 13px">
+              <h3 style="font-size:17px"><span class="sym">◆</span><span class="mono" style="font-size:14px">logs/predictions.jsonl</span></h3>
+              <p style="font-size:14px">Une ligne par prédiction (capteurs + sortie) ; relu par <span class="code">/drift</span>.</p>
+            </div>
+          </div>
+          <div class="carte" style="padding:12px 17px">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:8px">
+              <div>
+                <div class="chiffre" style="color:var(--orange-2)">66,8 ms</div>
+                <div class="legende-chiffre">p95 sur 100 requêtes séquentielles · critère &lt; 150 ms, rejoué en CI</div>
+              </div>
+              <div class="pastille vert">100 % HTTP 200</div>
+            </div>
+            <div class="barre-mesure" style="height:14px;background:#e6ddcc">
+              <span style="width:44.5%;background:linear-gradient(90deg,#246b4e,#4fc38b)"></span>
+              <span class="repere" style="left:100%"></span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-family:var(--label);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#657789;margin-top:4px"><span>0 ms</span><span>mesure 66,8 ms</span><span>critère 150 ms</span></div>
+            <p style="font-size:14px;margin-top:8px"><b>Pourquoi <span class="code">n_jobs=1</span> dans le prédicteur ?</b> Sur une ligne, le pool de threads coûte plus cher que le calcul : ~88 ms avec threads contre ~46 ms en séquentiel. <b>LLM local</b> <span class="code">qwen2.5:1.5b</span> (CPU, optionnel) : rédaction 6,0–6,2 s, extraction d'incident 8,7 s, timeout 300 s.</p>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px;justify-content:center">
+          <figure class="capture" style="height:250px">
+            <div class="barre"><i></i><i></i><i></i><span>localhost:8501 · onglet Supervision</span></div>
+            <img src="assets/console-supervision.png" alt="Onglet Supervision de la console PrediMaint" style="height:calc(100% - 26px)">
+            <figcaption class="legende">Console · santé du service</figcaption>
+          </figure>
+          <div class="carte jaune" style="padding:10px 14px">
+            <h3 style="font-size:16.5px"><span class="sym">▲</span>Ce que le monitoring ne fait pas</h3>
+            <p style="font-size:13.5px">Pas de Prometheus / Grafana, pas d'alerte automatique sur la latence ; les compteurs sont en mémoire et repartent à zéro au redémarrage. Pour la dégradation : dérive des entrées (<span class="code">/drift</span>) + erreurs et latences ; la performance réelle demanderait une vérité terrain, hors périmètre en ligne.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Monitoring</span><span class="centre-pied">●</span><span><b>13</b> / 18</span></div>
+    <div class="notes" hidden>Le monitoring répond à deux questions : est-ce que l'API répond, et est-ce que les requêtes se passent bien ? On a un journal par requête, des compteurs dans /stats, et un journal des prédictions qui sert à la dérive. Le test de charge plafonne à 67 ms au 95e centile, bien sous les 150 ms demandés. Comment sait-on que le modèle se dégrade ? Deux signaux : la dérive des entrées et les compteurs d'erreurs et de latences.</div>
+  </section>
+
+  <!-- 14 - Derive --------------------------------------------------------- -->
+  <section class="slide theme-vert" data-titre="Dérive : méthode et conséquences">
+    <span class="filigrane">▲</span>
+    <header class="entete">
+      <div class="kicker">14 · Dérive · méthode et conséquences</div>
+      <h1 class="titre">Un capteur qui change, <em>ça se voit</em></h1>
+      <p class="sous-titre">Les relevés reçus sont comparés aux statistiques d'entraînement rangées dans le bundle : moyenne et écart-type par variable.</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille" style="grid-template-columns:1.04fr 1fr;gap:14px">
+        <div class="carte vert" style="padding:13px 17px">
+          <h3 style="font-size:20px"><span class="sym">◆</span>La méthode, en une formule</h3>
+          <div style="text-align:center;margin:9px 0 10px">
+            <span class="mono" style="display:inline-block;padding:8px 14px;border-radius:12px;background:linear-gradient(135deg,#1d3a55,#13263a);color:#fff8ec;font-size:14.5px;white-space:nowrap;box-shadow:0 8px 16px rgba(19,38,58,.25)">mean_shift = |moyenne reçue − moyenne réf| ÷ écart-type réf</span>
+          </div>
+          <div style="position:relative;height:58px;margin:0 12px 4px">
+            <div style="position:absolute;left:0;right:0;top:14px;height:12px;border-radius:999px;background:linear-gradient(90deg,#4fc38b 0%,#bfd36a 22%,#e0a42f 33%,#d9480f 60%,#b23a2f 100%)"></div>
+            <div style="position:absolute;left:33.3%;top:6px;width:4px;height:28px;background:#13263a;transform:translateX(-50%);border-radius:2px"></div>
+            <div style="position:absolute;left:33.3%;top:37px;transform:translateX(-50%);text-align:center;font-size:12.5px;white-space:nowrap;color:#3e5264"><b class="mono">0,5</b> écart-type · au-delà : dérive</div>
+            <div style="position:absolute;left:0;top:37px;font-size:12.5px;color:#3e5264">0 · rien</div>
+            <div style="position:absolute;right:0;top:37px;font-size:12.5px;color:#3e5264">1,5 · très loin</div>
+          </div>
+          <ul class="liste-limites" style="margin-top:4px">
+            <li><b>Minimum 30 relevés</b> (<span class="code">MIN_RELEVES = 30</span>) : en dessous, pas de verdict — la moyenne serait dominée par un cas isolé.</li>
+            <li><b>Limite 0,5 écart-type</b> (<span class="code">LIMITE = 0.5</span>) : compromis entre bruit normal et sensibilité.</li>
+            <li>Fenêtre : tous les relevés, ou <span class="code">?last=N</span> / <span class="code">--last N</span> ; CLI <span class="code">python -m predimaint.drift --last 100</span>.</li>
+            <li>Réponse : <span class="code">drift</span> global, <span class="code">n_releves</span>, détail par variable ; 503 si le modèle ou le journal manque.</li>
+          </ul>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="carte accent" style="padding:11px 15px">
+            <h3 style="font-size:18px"><span class="sym">▸</span>Pourquoi cette méthode ?</h3>
+            <p style="font-size:14.5px">Simple, explicable, <b>sans vérité terrain</b> ; elle détecte un capteur qui dérive ou une population qui change (par exemple des cycles plus usés) ; testée hors ligne (<span class="code">tests/test_drift.py</span>).</p>
+          </div>
+          <div class="carte bleu" style="padding:11px 15px">
+            <h3 style="font-size:18px"><span class="sym">◆</span>Que faire si la dérive est confirmée ?</h3>
+            <div style="display:flex;flex-direction:column;gap:5px;font-size:14.5px;color:#33475b">
+              <div><span class="pastille orange" style="font-size:11px">1</span> Vérifier les capteurs et la qualité des données.</div>
+              <div><span class="pastille orange" style="font-size:11px">2</span> Dérive réelle et durable : <b>réentraîner</b> (<span class="code">dvc repro</span> ou <span class="code">scripts/train.py</span>).</div>
+              <div><span class="pastille orange" style="font-size:11px">3</span> Comparer les runs dans MLflow, publier un nouveau tag, reconstruire l'image.</div>
+            </div>
+            <p style="font-size:13.5px;margin-top:6px;color:#7d320d"><b>Jamais</b> de changement de seuil à la main sans repasser par <span class="code">predimaint.evaluation</span>.</p>
+          </div>
+        </div>
+      </div>
+      <div class="encart"><span class="sym">●</span><span><b>Limites assumées :</b> la méthode voit un décalage de <b>moyenne</b>, pas un changement de variance ou de corrélation, ni une baisse de performance (pas de vérité terrain en ligne). Les valeurs 0,5 et 30 sont des choix de départ, à ajuster avec l'usage.</span></div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Dérive</span><span class="centre-pied">▲</span><span><b>14</b> / 18</span></div>
+    <div class="notes" hidden>La dérive compare les derniers relevés aux statistiques d'entraînement : écart des moyennes en écarts-types, limite 0,5, minimum 30 relevés. C'est volontairement simple et lisible : si un capteur dérive, on le voit et on sait pourquoi. Ensuite, on vérifie les capteurs ; si la dérive est réelle, on réentraîne et on publie une nouvelle version. Pourquoi 0,5 écart-type ? C'est un compromis entre faux positifs (bruit normal) et sensibilité ; 30 relevés garantissent que la moyenne n'est pas dominée par un cas isolé.</div>
+  </section>
+
+  <!-- 15 - Scenarios et consequences -------------------------------------- -->
+  <section class="slide theme-ambre" data-titre="Scénarios et conséquences">
+    <span class="filigrane">●</span>
+    <header class="entete">
+      <div class="kicker">15 · Scénarios · conséquences</div>
+      <h1 class="titre">Six relevés, six décisions — <em>jamais automatiques</em></h1>
+      <p class="sous-titre">Les scénarios du poste de quart, rejoués sur le modèle réel (version 1.0.0, seuil 0,27).</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille" style="grid-template-columns:0.82fr 1.34fr;gap:14px;align-items:stretch">
+        <figure class="capture" style="min-height:318px;display:flex;flex-direction:column">
+          <div class="barre"><i></i><i></i><i></i><span>localhost:5500 · scénario « Outil usé »</span></div>
+          <img src="assets/web-score-twf.png" alt="Score 93,3 % alerte élevée pour le scénario outil usé" style="flex:1;min-height:0;height:auto">
+          <figcaption class="legende">Score réel · mode probable TWF</figcaption>
+        </figure>
+        <div style="display:flex;flex-direction:column;gap:8px;justify-content:center">
+          <table class="tableau" style="font-size:14px">
+            <thead><tr><th>Scénario</th><th>Relevé</th><th>Score</th><th>Alerte</th><th>Ce que fait le responsable</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Cycle normal</strong></td><td class="num">M 298,1 / 308,6 / 1 551 / 42,8 / 0</td><td class="num">0,0000</td><td><span class="pastille vert" style="font-size:10.5px;padding:2px 7px">faible</span></td><td>rien, le cycle continue</td></tr>
+              <tr><td><strong>Outil usé (TWF)</strong></td><td class="num">M 300 / 311 / 1 300 / 65 / 230</td><td class="num"><b>0,9325</b></td><td><span class="pastille rouge" style="font-size:10.5px;padding:2px 7px">élevée</span></td><td>changer l'outil avant la panne ; fiche TWF</td></tr>
+              <tr><td><strong>Dissipation (HDF)</strong></td><td class="num">M 302 / 307 / 1 250 / 55 / 40</td><td class="num"><b>0,8151</b></td><td><span class="pastille rouge" style="font-size:10.5px;padding:2px 7px">élevée</span></td><td>vérifier refroidissement et ventilation ; fiche HDF</td></tr>
+              <tr><td><strong>Puissance (PWF)</strong></td><td class="num">H 300 / 310 / 2 700 / 12 / 10</td><td class="num"><b>0,9755</b></td><td><span class="pastille rouge" style="font-size:10.5px;padding:2px 7px">élevée</span></td><td>contrôler variateur, charge, mécanique ; fiche PWF</td></tr>
+              <tr><td><strong>Surcharge (OSF)</strong></td><td class="num">M 300 / 310 / 1 200 / 60 / 190</td><td class="num"><b>0,3212</b></td><td><span class="pastille rouge" style="font-size:10.5px;padding:2px 7px">élevée</span></td><td>réduire la charge et vérifier l'outil ; fiche OSF</td></tr>
+              <tr><td><strong>Machine usée</strong></td><td class="num">L 300 / 302 / 1 200 / 70 / 240</td><td class="num"><b>0,8694</b></td><td><span class="pastille rouge" style="font-size:10.5px;padding:2px 7px">élevée</span></td><td>intervention prioritaire ; <span class="mono">/explain</span> : usure × couple +0,40</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size:12.5px;color:#5a4936;margin:0 2px"><b>Relevé</b> = type · air / process (K) · vitesse (tr/min) · couple (N·m) · usure (min). <b>Niveaux :</b> faible &lt; 0,135 (moitié du seuil) · modéré 0,135–0,27 · élevé ≥ 0,27. <b>Mode probable</b> = règle constructeur, pas une sortie du modèle.</p>
+        </div>
+      </div>
+      <div class="encart"><span class="sym">▲</span><span><b>Conséquence dans le produit :</b> le technicien obtient le score, les facteurs et la piste de panne ; l'interface propose la question et la fiche correspondantes. <b>Aucun arrêt automatique :</b> le responsable de maintenance décide. Le cas OSF (0,3212) est juste au-dessus du seuil : alerte quand même, et vérification.</span></div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Scénarios</span><span class="centre-pied">●</span><span><b>15</b> / 18</span></div>
+    <div class="notes" hidden>Voilà les cinq exemples du poste de quart, plus le cas usé de l'explication. Le normal reste à zéro ; les quatre mécanismes montent nettement au-dessus de 0,27 ; le cas OSF est juste au-dessus du seuil, donc on alerte et on vérifie. Dans tous les cas, c'est le responsable qui décide : le système ne déclenche aucun arrêt. Pourquoi le score TWF n'est-il pas à 1 ? Le modèle reste probabiliste et calibré ; la règle TWF dit seulement le mode probable.</div>
+  </section>
+
+  <!-- 16 - Assistant RAG -------------------------------------------------- -->
+  <section class="slide theme-violet" data-titre="Assistant RAG : optionnel justifié">
+    <span class="filigrane">◆</span>
+    <header class="entete">
+      <div class="kicker">16 · Assistant documentaire · optionnel justifié</div>
+      <h1 class="titre">Retrouver et citer, <em>plutôt qu'inventer</em></h1>
+      <p class="sous-titre">Le score dit le risque, pas quoi faire : l'assistant retrouve le passage des fiches et le cite.</p>
+    </header>
+    <div class="contenu" style="gap:8px">
+      <div class="grille" style="grid-template-columns:1fr 1.18fr;gap:14px">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <figure class="capture" style="height:232px">
+            <div class="barre"><i></i><i></i><i></i><span>localhost:5500 · assistant documentaire</span></div>
+            <img src="assets/web-assistant.png" alt="Réponse sourcée de l'assistant PrediMaint sur la fiche TWF" style="height:calc(100% - 26px);object-position:center 62%">
+            <figcaption class="legende">Réponse sourcée · extrait hors ligne</figcaption>
+          </figure>
+          <div class="carte violet" style="padding:10px 15px">
+            <h3 style="font-size:17.5px"><span class="sym">◆</span>Sécurité et rôles</h3>
+            <ul style="font-size:13.6px">
+              <li>Masque de rôle <b>avant</b> le classement : la fiche <span class="code">tarifs-pieces.md</span> n'existe pas pour un technicien → refus explicite.</li>
+              <li>Commentaires <span class="code">&lt;!-- acces: admin --&gt;</span> et phrases d'injection retirés du texte indexé.</li>
+              <li>Seul l'admin peut réindexer (<span class="code">POST /assistant/reindex</span>) ; 403 sinon.</li>
+            </ul>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;justify-content:center">
+          <div class="carte accent" style="padding:10px 15px">
+            <h3 style="font-size:17.5px"><span class="sym">▸</span>Pourquoi un RAG ?</h3>
+            <p style="font-size:13.8px">Procédures, couples de serrage, modes de panne et tarifs vivent dans six fiches texte (<span class="code">docs/fiches/</span>, dont la fiche tarifaire réservée admin). Un RAG retrouve le bon passage et le cite ; un LLM seul pourrait inventer.</p>
+          </div>
+          <div class="carte bleu" style="padding:10px 15px">
+            <h3 style="font-size:17.5px"><span class="sym">●</span>Comment ça marche</h3>
+            <ul style="font-size:13.6px">
+              <li>Découpage en morceaux de <b>150 mots / chevauchement 30</b>, préfixe <span class="code">document &gt; section</span>.</li>
+              <li><b>TF-IDF</b> toujours disponible, hors ligne, sans dépendance ; index <b>sémantique</b> Ollama <span class="code">qwen3-embedding:0.6b</span> optionnel (<span class="code">index/</span>), reconstruit par <span class="code">python -m predimaint.rag_index</span> ou le bouton admin.</li>
+              <li>Seuil <span class="code">SCORE_MIN = 0,35</span> ; sous le seuil ou sans source : <span class="code">PAS_TROUVE</span> (refus explicite).</li>
+              <li>Rédaction par <span class="code">qwen2.5:1.5b</span> local <b>optionnelle</b> ; les citations sont vérifiées avant d'être renvoyées.</li>
+            </ul>
+            <p style="font-size:13px;margin-top:6px;text-align:center"><b>17 questions de référence :</b> TF-IDF hit@3 1,00 (hit@1 0,88) · sémantique hit@3 1,00 (hit@1 0,71)</p>
+          </div>
+        </div>
+      </div>
+      <div class="encart vert"><span class="sym">◆</span><span><b>Pourquoi Ollama est optionnel :</b> sans lui, prédiction, explication, coût, supervision et TF-IDF restent disponibles ; seul <span class="code">/incident</span> répond 503. Choix de déploiement (pas de service lourd) et de coût (CPU : 6 à 9 s par rédaction).</span></div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Assistant RAG</span><span class="centre-pied">◆</span><span><b>16</b> / 18</span></div>
+    <div class="notes" hidden>L'assistant ne répond qu'avec les fiches : il cite ses sources et refuse quand il ne sait pas. Les rôles sont appliqués avant la recherche, donc un technicien ne peut pas obtenir la fiche des tarifs, même si le LLM est bavard. Et tout marche sans Ollama : on retombe sur TF-IDF. Si le LLM invente une citation, la réponse est rejetée : les sources citées sont vérifiées contre les passages fournis ; sinon refus.</div>
+  </section>
+
+  <!-- 17 - Regles metier vs ML ------------------------------------------- -->
+  <section class="slide theme-clair" data-titre="Règles métier, ML, humain">
+    <span class="filigrane">▸</span>
+    <header class="entete">
+      <div class="kicker">17 · Qui décide quoi</div>
+      <h1 class="titre">Le ML pour le risque, <em>les règles pour le reste</em>, l'humain pour l'arrêt</h1>
+      <p class="sous-titre">Séparer les responsabilités rend chaque comportement explicable, testable et modifiable sans réentraîner.</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille g3" style="gap:14px">
+        <div class="carte bleu" style="padding:13px 16px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><span class="pastille bleu">ML</span><span style="font-size:13px;color:#5a6d7e">ce qui s'apprend des données</span></div>
+          <h3 style="font-size:20px;margin-bottom:5px">La probabilité de panne</h3>
+          <p style="font-size:15px">Forêt aléatoire + calibration Platt : le <b>risque du cycle</b>, et rien de plus.</p>
+          <div style="margin-top:9px;padding:9px 12px;border-radius:12px;background:linear-gradient(135deg,#e3eef8,#f5f9fd);border:1px solid #b9d3e8">
+            <div class="mono" style="font-size:13px;color:#22597f">ex. relevé usé → 0,8694</div>
+            <div style="font-size:13.5px;color:#33475b;margin-top:2px">Explication locale par <span class="code">/explain</span> : l'effet des variables sur <b>cette</b> probabilité.</div>
+          </div>
+          <p style="font-size:13.5px;margin-top:8px;color:#5a6d7e">On n'apprend pas au modèle le mode de panne : TWF, HDF… sont des étiquettes connues après la panne (fuite) et les règles constructeur suffisent.</p>
+        </div>
+        <div class="carte accent" style="padding:13px 16px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><span class="pastille orange">Règles métier &amp; physiques</span><span style="font-size:13px;color:#5a6d7e">explicables, modifiables</span></div>
+          <ul class="liste-limites" style="margin-top:2px">
+            <li><b>Seuil 0,27</b> : règle de coût validée par l'atelier (ADR 009), recalculée par <span class="code">evaluation</span>.</li>
+            <li><b>Niveaux</b> faible &lt; 0,135 · modéré &lt; 0,27 · élevé ≥ 0,27 (moitié du seuil, seuil).</li>
+            <li><b>Mode probable</b> TWF, HDF, PWF, OSF : seuils constructeur, pas le modèle.</li>
+            <li><b>Accès</b> tarifs et réindexation : rôle admin (clé) ; refus hors corpus : <span class="code">SCORE_MIN = 0,35</span> → <span class="code">PAS_TROUVE</span>.</li>
+            <li><b>Dérive</b> : 0,5 écart-type, minimum 30 relevés.</li>
+            <li><b>RNF</b> (~0,1 %) : reconnu imprévisible, aucune règle ne le détecte.</li>
+          </ul>
+        </div>
+        <div class="carte vert" style="padding:13px 16px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><span class="pastille vert">Humain</span><span style="font-size:13px;color:#5a6d7e">la décision</span></div>
+          <h3 style="font-size:20px;margin-bottom:5px">L'arrêt et l'action</h3>
+          <p style="font-size:15px">Le système <b>alerte</b>, montre les facteurs et propose la fiche. Le responsable de maintenance vérifie, puis décide : arrêt préventif, poursuite ou intervention planifiée.</p>
+          <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#e2f0e8,#f5faf6);border:1px solid #b6d6c4;text-align:center">
+            <div style="font-family:var(--serif);font-size:19px;color:#1c563e">Aucun arrêt automatique.</div>
+            <div style="font-size:13.5px;color:#33594a;margin-top:2px">Rappel 0,853 : 10 pannes ratées sur 68 — l'humain garde le dernier mot.</div>
+          </div>
+          <p style="font-size:13.5px;margin-top:8px;color:#5a6d7e">Rôles : technicien = prédire, expliquer, fiches publiques ; admin = + tarifs et réindexation.</p>
+        </div>
+      </div>
+      <div class="encart"><span class="sym">◆</span><span><b>Pourquoi cette séparation ?</b> Une règle est explicable et modifiable sans réentraîner ; le ML capte ce qu'aucune règle simple ne couvre (interactions, non-linéarités). On ne demande pas au modèle de faire ce qu'une règle fait mieux — et on ne demande pas à une règle de remplacer le jugement humain.</span></div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Règles et ML</span><span class="centre-pied">▸</span><span><b>17</b> / 18</span></div>
+    <div class="notes" hidden>Le modèle donne une probabilité ; il ne décide pas du mode de panne, il ne choisit pas le seuil, il ne donne pas accès aux tarifs et il n'arrête pas la machine. Chaque responsabilité est à sa place : le ML pour le risque, les règles pour le reste, l'humain pour la décision. Le modèle pourrait apprendre le mode de panne en théorie (multi-classes), mais les indicateurs TWF/HDF sont des étiquettes connues après la panne ; les règles constructeur suffisent pour orienter vers la fiche.</div>
+  </section>
+
+  <!-- 18 - Bilan et suite ------------------------------------------------- -->
+  <section class="slide theme-nuit" data-titre="Bilan, limites et suite">
+    <span class="filigrane">◆</span>
+    <header class="entete">
+      <div class="kicker">18 · Bilan et suite</div>
+      <h1 class="titre">Livré, tagué, testé — <em>et perfectible</em></h1>
+      <p class="sous-titre">Tout est reproductible : on clone, <span class="code">docker compose up --build</span>, et le système se prépare.</p>
+    </header>
+    <div class="contenu" style="gap:11px">
+      <div class="grille" style="grid-template-columns:1.28fr 1fr;gap:14px">
+        <div class="grille g2" style="gap:9px">
+          <div class="carte vert" style="padding:9px 13px"><h3 style="font-size:16.5px;margin-bottom:2px"><span class="sym">◆</span>Modèle calibré</h3><p style="font-size:13.5px">Seuil 0,27 justifié (ADR 009) ; rappel et F2 0,853 ; PR-AUC 0,869 ; Brier 0,0082.</p></div>
+          <div class="carte bleu" style="padding:9px 13px"><h3 style="font-size:16.5px;margin-bottom:2px"><span class="sym">▸</span>API documentée</h3><p style="font-size:13.5px">FastAPI, 12 routes, rôles, quota, <span class="code">/explain</span>, <span class="code">/drift</span>, <span class="code">/stats</span>, <span class="code">/docs</span>.</p></div>
+          <div class="carte accent" style="padding:9px 13px"><h3 style="font-size:16.5px;margin-bottom:2px"><span class="sym">●</span>Deux interfaces</h3><p style="font-size:13.5px">Poste de quart public + console opérationnelle, thème atelier, zéro redondance.</p></div>
+          <div class="carte violet" style="padding:9px 13px"><h3 style="font-size:16.5px;margin-bottom:2px"><span class="sym">◆</span>Assistant sourcé</h3><p style="font-size:13.5px">RAG TF-IDF hors ligne, sémantique et LLM optionnels, refus explicite, rôles.</p></div>
+          <div class="carte jaune" style="padding:9px 13px"><h3 style="font-size:16.5px;margin-bottom:2px"><span class="sym">▲</span>Docker prêt à cloner</h3><p style="font-size:13.5px"><span class="code">prepare</span>, <span class="code">api</span>, <span class="code">ui</span>, <span class="code">web</span> ; images ghcr <span class="code">v1.0.1</span> ; sans <span class="code">.env</span> obligatoire.</p></div>
+          <div class="carte" style="padding:9px 13px;border-top:4px solid #4fc38b"><h3 style="font-size:16.5px;margin-bottom:2px"><span class="sym">▸</span>Chaîne fiable</h3><p style="font-size:13.5px">DVC + MLflow, 214 tests hors ligne, ruff, CI (tests, DVC, Docker, charge, ghcr).</p></div>
+          <div class="carte" style="padding:9px 13px;border-top:4px solid #f0a35e"><h3 style="font-size:16.5px;margin-bottom:2px"><span class="sym">▸</span>Documentation</h3><p style="font-size:13.5px">Étude de conception, ADR 001–009, fiche modèle, guide, synthèse TP, soutenance, présentation.</p></div>
+          <div class="carte" style="padding:9px 13px;border-top:4px solid #b9dcf6"><h3 style="font-size:16.5px;margin-bottom:2px"><span class="sym">◆</span>Versions</h3><p style="font-size:13.5px">Tags <span class="code">v1.0</span> · <span class="code">v1.0.0</span> · <span class="code">v1.0.1</span> ; branche <span class="code">mazine-chater</span> (TP10 S12).</p></div>
+        </div>
+        <div class="carte accent" style="padding:13px 16px">
+          <h3 style="font-size:20px;margin-bottom:7px"><span class="sym">▸</span>Ce qu'on ferait ensuite</h3>
+          <ul class="liste-limites">
+            <li><b>TLS et comptes</b> (ou reverse proxy), quota partagé Redis pour plusieurs workers.</li>
+            <li><b>Dérive multivariée</b> et suivi de performance avec vérité terrain.</li>
+            <li><b>Valider les coûts</b> 10 000 / 1 500 DH avec l'atelier ; recalibrer le seuil si besoin.</li>
+            <li><b>LLM plus léger ou mis en cache</b> pour réduire les 6–9 s.</li>
+            <li><b>Déployer sur un vrai serveur</b> : le Compose et les images sont prêts.</li>
+          </ul>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.16);font-size:13px;color:#b9cde0">
+            Limites connues et écrites : pas de TLS ni d'annuaire, quota en mémoire, un seul worker, Ollama optionnel et lent, fichiers locaux, pas de Kubernetes.
+          </div>
+        </div>
+      </div>
+      <div style="text-align:center;padding:9px 12px;border-radius:14px;background:linear-gradient(90deg,rgba(217,72,15,.62),rgba(240,140,75,.28) 48%,rgba(36,107,78,.62));border:1px solid rgba(255,255,255,.22)">
+        <div style="font-family:var(--serif);font-size:25px;color:#fff8ec;text-shadow:0 2px 0 rgba(0,0,0,.3),0 8px 20px rgba(0,0,0,.45)">◆ Merci · Questions ◆</div>
+        <div style="font-size:14px;color:#e3d6c5;margin-top:2px">Yahya BAID · Ahmed RAOUI · Wenn BOUKA · Mazine CHATER — PrediMaint 1.0.1</div>
+      </div>
+    </div>
+    <div class="pied"><span>PrediMaint <b>·</b> Bilan</span><span class="centre-pied">◆</span><span><b>18</b> / 18</span></div>
+    <div class="notes" hidden>Le projet est reproductible : on clone, docker compose up --build, et tout se prépare. Les images v1.0.1 sont publiées. Les limites sont connues et écrites ; la suite logique, c'est la sécurité de production et le suivi de performance. Questions probables : voir le tableau des 12 questions dans docs/presentation.md et la section 3 de docs/soutenance.md.</div>
+  </section>
+
+</main>
+
+<aside class="notes-panel" id="notesPanel" hidden></aside>
+<div class="sommaire" id="sommaire" hidden></div>
+<div class="aide" id="aide">← → naviguer · F plein écran · N notes · O sommaire</div>
+<nav class="ui" aria-label="Navigation de la présentation">
+  <button id="btnPrec" title="Diapositive précédente" aria-label="Précédente">‹</button>
+  <span id="compteur">01 / 18</span>
+  <button id="btnSuiv" title="Diapositive suivante" aria-label="Suivante">›</button>
+  <span class="sep"></span>
+  <button id="btnNotes" title="Notes orateur (N)">▸ notes</button>
+  <button id="btnSom" title="Sommaire (O)">▦</button>
+  <button id="btnPlein" title="Plein écran (F)">⛶</button>
+</nav>
+<div class="progres"><span id="progres"></span></div>
+
+<script>
+(function () {
+  if (/[?&]export=1/.test(location.search)) document.documentElement.classList.add('export');
+  var scene = document.getElementById('scene');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var total = slides.length;
+  var index = 0;
+  var notesVisible = false;
+
+  function fit() {
+    var s = Math.min(window.innerWidth / 1280, (window.innerHeight - 0) / 720);
+    scene.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  function numero(n) { return (n < 9 ? '0' : '') + (n + 1); }
+
+  function afficher(i, sansHash) {
+    index = Math.max(0, Math.min(total - 1, i));
+    slides.forEach(function (s, k) {
+      s.classList.toggle('actif', k === index);
+      s.setAttribute('aria-hidden', k === index ? 'false' : 'true');
+    });
+    document.getElementById('compteur').textContent = numero(index) + ' / ' + total;
+    document.getElementById('progres').style.width = ((index + 1) / total * 100) + '%';
+    majNotes();
+    if (!sansHash) {
+      try { history.replaceState(null, '', '#' + (index + 1)); } catch (e) {}
+    }
+  }
+
+  function majNotes() {
+    var panel = document.getElementById('notesPanel');
+    if (!notesVisible) { panel.hidden = true; return; }
+    var n = slides[index].querySelector('.notes');
+    panel.innerHTML = '<b>Notes orateur · diapositive ' + numero(index) + '</b><p>' + (n ? n.innerHTML : '') + '</p>';
+    panel.hidden = false;
+  }
+
+  function suivant() { afficher(index + 1); }
+  function precedent() { afficher(index - 1); }
+
+  document.getElementById('btnSuiv').addEventListener('click', suivant);
+  document.getElementById('btnPrec').addEventListener('click', precedent);
+  document.getElementById('btnNotes').addEventListener('click', function () {
+    notesVisible = !notesVisible;
+    this.textContent = notesVisible ? '▾ notes' : '▸ notes';
+    majNotes();
+  });
+  document.getElementById('btnPlein').addEventListener('click', function () {
+    if (!document.fullscreenElement) { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
+    else { document.exitFullscreen && document.exitFullscreen(); }
+  });
+  document.getElementById('btnSom').addEventListener('click', function () { basculerSommaire(); });
+
+  var sommaire = document.getElementById('sommaire');
+  function basculerSommaire() {
+    if (!sommaire.hidden) { sommaire.hidden = true; return; }
+    sommaire.innerHTML = '<h2>Sommaire</h2><div class="grille-som"></div>';
+    var grille = sommaire.querySelector('.grille-som');
+    slides.forEach(function (s, k) {
+      var b = document.createElement('button');
+      b.innerHTML = '<b>' + numero(k) + '</b><span>' + s.getAttribute('data-titre', '') + '</span>';
+      b.addEventListener('click', function () { sommaire.hidden = true; afficher(k); });
+      grille.appendChild(b);
+    });
+    sommaire.hidden = false;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown' || k === ' ') { e.preventDefault(); suivant(); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); precedent(); }
+    else if (k === 'Home') { e.preventDefault(); afficher(0); }
+    else if (k === 'End') { e.preventDefault(); afficher(total - 1); }
+    else if (k === 'Escape') { sommaire.hidden = true; }
+    else if (k === 'n' || k === 'N') { document.getElementById('btnNotes').click(); }
+    else if (k === 'o' || k === 'O') { basculerSommaire(); }
+    else if (k === 'f' || k === 'F') { document.getElementById('btnPlein').click(); }
+  });
+
+  // Balayage tactile simple.
+  var x0 = null;
+  document.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 40) { dx < 0 ? suivant() : precedent(); }
+    x0 = null;
+  }, { passive: true });
+
+  var depart = parseInt((location.hash || '').replace('#', ''), 10);
+  afficher(isNaN(depart) ? 0 : depart - 1, true);
+
+  var aide = document.getElementById('aide');
+  setTimeout(function () { aide.classList.add('efface'); }, 6000);
+})();
+</script>
+</body>
+</html>

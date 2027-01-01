@@ -42,6 +42,7 @@ Liens utiles :
 - Seuil justifié par le coût des erreurs (TP10) : [`docs/adr/009-seuil-par-le-cout.md`](docs/adr/009-seuil-par-le-cout.md)
 - Préparation de la soutenance (scénario de démo, plan de secours, questions) : [`docs/soutenance.md`](docs/soutenance.md)
 - Support de présentation (data, modèle, MLflow, architecture, Docker, explicabilité, monitoring, RAG, méthodologie) : [`docs/presentation.md`](docs/presentation.md)
+- Diaporama de soutenance (18 diapositives, thème atelier, captures réelles) : [`presentation/index.html`](presentation/index.html) · version PDF 16:9 : [`presentation/PrediMaint-presentation.pdf`](presentation/PrediMaint-presentation.pdf)
 - Jeu de données : AI4I 2020 (UCI, CC BY 4.0), 10 000 cycles, ~3,4 % de pannes
 - Cible : `Machine failure` (0/1), métrique principale **F2** + **rappel**
 - Groupe : Mazine CHATER, Yahya BAID, Wenn BOUKA, Ahmed RAOUI
@@ -121,6 +122,10 @@ Projet/
 │   ├── adr/001-...md             # décision : assistant hybride, rôles, supervision
 │   ├── adr/009-seuil-par-le-cout.md  # seuil 0,27 justifié par le coût des erreurs (TP10)
 │   └── fiches/                   # 6 fiches de maintenance (dont 1 réservée admin)
+├── presentation/
+│   ├── index.html                # diaporama 18 diapositives (flèches, F, N, O)
+│   ├── PrediMaint-presentation.pdf # export PDF 16:9 (18 pages)
+│   └── assets/                   # captures réelles : poste de quart, console, Swagger
 ├── src/predimaint/
 │   ├── config.py                 # environnement, chemins, version 1.0.0
 │   ├── schemas.py                # contrat Pydantic (entrée/sortie, Incident, Drift…)
